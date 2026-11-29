@@ -2,3 +2,4 @@
 .pio/
 .vscode/
 managed_components/
+.gitignore.optional

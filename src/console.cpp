@@ -39,7 +39,7 @@ void consoleLoop(unsigned long currentMillis) {
             LOG_PRINTF("q = toggle Neopixel ring animation\n");
             LOG_PRINTF("Q = erase Neopixel ring\n");
             LOG_PRINTF("k = kill Neopixel ring\n");
-            LOG_PRINTF("= = log Neopixel statistics\n");
+            LOG_PRINTF("= = log statistics\n");
             LOG_PRINTF("- = rotate Neopixel ring to the left\n");
             LOG_PRINTF("+ = rotate Neopixel ring to the right\n");
             LOG_PRINTF("s = system info\n");
@@ -109,6 +109,7 @@ void consoleLoop(unsigned long currentMillis) {
             break;
         case '=':
             logNeopixelStatistics();
+            logConsoleTxStatistics();
             break;
         case '-':
             rotateLeftRing();

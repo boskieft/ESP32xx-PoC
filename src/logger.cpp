@@ -8,7 +8,7 @@
 
 static const char logLevelChars[] = "NEWIDV"; // single chars representing ESP_LOG_* values, same order as in esp_log_level_t
 
-static int writeFormattedLogNonBlocking(const char *format, va_list args) {
+static int writeFormattedLog(const char *format, va_list args) { //@@@TODO: make void?
     if (format == NULL) {
         return 0;
     }
@@ -23,7 +23,7 @@ static int writeFormattedLogNonBlocking(const char *format, va_list args) {
     if (writeLength >= sizeof(buffer)) {
         writeLength = sizeof(buffer) - 1;
     }
-    (void)hwConsoleWriteNonBlocking(buffer, writeLength);
+    hwConsoleWrite(buffer, writeLength);
     return formattedLength;
 }
 
@@ -128,7 +128,7 @@ void startLogger(esp_log_level_t defaultLevel) {
 
     hwConsoleInit();
     //@@@Copilot: Replace default ESP_LOG sink to prevent blocking when console transport is disconnected/full
-    (void)esp_log_set_vprintf(writeFormattedLogNonBlocking);
+    (void)esp_log_set_vprintf(writeFormattedLog);
 
     delay(5000); // wait for monitor to open
 
@@ -145,10 +145,10 @@ void startLogger(esp_log_level_t defaultLevel) {
     showLogLevel("*");                    // show the default log level for all modules
 }
 
-int logPrintf(const char *format, ...) {
+int logPrintf(const char *format, ...) { //@@@TODO: make void?
     va_list args;
     va_start(args, format);
-    int result = writeFormattedLogNonBlocking(format, args);
+    int result = writeFormattedLog(format, args);
     va_end(args);
     return result;
 }

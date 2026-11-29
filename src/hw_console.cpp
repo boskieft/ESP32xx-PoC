@@ -1,15 +1,25 @@
-#include "hw_console.h"
+#define TAG "HWCON"
 
 #include <esp_err.h>
 #include <esp_log.h>
 #include <sdkconfig.h>
 #include <soc/soc_caps.h>
+#include "hw_console.h"
+#include "logger.h"
 
-// #define HW_CONSOLE_TX_BUFFER_SIZE 256
-// #define HW_CONSOLE_TX_BUFFER_SIZE 1024
-#define HW_CONSOLE_TX_BUFFER_SIZE 4096
+int hwConsoleTxFailures = 0;
+int hwConsoleTxMaxRetries = 0;
+
+void logConsoleTxStatistics(void) {
+    ESP_LOGI(TAG, "Console TX Failures: %d, Max Retries: %d", hwConsoleTxFailures, hwConsoleTxMaxRetries);
+}
+
+// #define HW_CONSOLE_TX_BUFFER_SIZE 64
+#define HW_CONSOLE_TX_BUFFER_SIZE 256
+//  #define HW_CONSOLE_TX_BUFFER_SIZE 1024
+// #define HW_CONSOLE_TX_BUFFER_SIZE 4096
 #define HW_CONSOLE_RX_BUFFER_SIZE 256 //@@@TODO: can be much smaller?
-static const char *TAG = "HWCON";
+///////////static const char *TAG = "HWCON";
 static bool hwConsoleReady = false;
 //---------------------------------------------------------
 //  Determine the console backend, either:
@@ -57,6 +67,10 @@ static bool hwConsoleReady = false;
 //
 //  Do NOT call Serial.begin()
 //=========================================================
+// Time [RTOS ticks] to transmit the entire TX buffer
+static const TickType_t HW_CONSOLE_UART_TX_BUFFER_TICKS = 1 + pdMS_TO_TICKS((1000 * (HW_CONSOLE_TX_BUFFER_SIZE * 8)) / 115200); // 115.2 kbps
+static const TickType_t HW_CONSOLE_USB_TX_BUFFER_TICKS = 1 + pdMS_TO_TICKS((1000 * (HW_CONSOLE_TX_BUFFER_SIZE * 8)) / 1000000); // assuming 1 Mbps
+
 void hwConsoleInit(void) {
 #if defined(HW_CONSOLE_BACKEND_USB_CDC)
     // Init TinyUSB CDC
@@ -128,6 +142,8 @@ void hwConsoleInit(void) {
         hwConsoleReady = true;
     }
 #endif
+    ESP_LOGI(TAG, ">>> UART TX buffer ticks=%d", HW_CONSOLE_UART_TX_BUFFER_TICKS);
+    ESP_LOGI(TAG, ">>> USB TX buffer ticks=%d", HW_CONSOLE_USB_TX_BUFFER_TICKS);
 }
 
 //=========================================================
@@ -154,6 +170,7 @@ bool hwConsoleReadChar(char *charPtr) {
 
 //=========================================================
 //  Flush the console output
+//  @@@TODO: also flush input?
 //=========================================================
 void hwConsoleFlush(void) {
 #if defined(HW_CONSOLE_BACKEND_USB_CDC)
@@ -165,47 +182,108 @@ void hwConsoleFlush(void) {
 #elif defined(HW_CONSOLE_BACKEND_USB_SERIAL_JTAG_VFS)
     (void)fsync(STDOUT_FILENO);
 #else
-    (void)uart_wait_tx_done(HW_CONSOLE_UART_NUM, 20);
+    (void)uart_wait_tx_done(HW_CONSOLE_UART_NUM, HW_CONSOLE_UART_TX_BUFFER_TICKS);
+#endif
+}
+
+void hwConsoleInputFlush(void) {
+#if defined(HW_CONSOLE_BACKEND_USB_CDC)
+    //@@@TODO
+#elif defined(HW_CONSOLE_BACKEND_USB_SERIAL_JTAG)
+    //@@@TODO
+#elif defined(HW_CONSOLE_BACKEND_USB_SERIAL_JTAG_VFS)
+    //@@@TODO
+#else
+    uart_flush_input(HW_CONSOLE_UART_NUM);
 #endif
 }
 
 //=========================================================
-//  Write to the console, non-blocking
+//  Write to the console
 //
-//  Will return immediately with number of bytes written,
-//  discarding superfluous bytes if output buffer is full
+//  Will retry a few times before giving up
 //=========================================================
-size_t hwConsoleWriteNonBlocking(const char *buffer, size_t length) {
+size_t hwConsoleWrite(const char *buffer, size_t length) { //@@@TODO: make void?
     if (!hwConsoleReady || (buffer == nullptr) || (length == 0)) {
-        return 0;
+        return (0);
     }
 
 #if defined(HW_CONSOLE_BACKEND_USB_CDC)
+    //---------------------------------
+    //  USB CDC
+    //---------------------------------
     if (!tud_cdc_n_connected(0)) {
         return 0;
     }
     uint32_t available = tud_cdc_n_write_available(0);
     size_t writeLength = (length < available) ? length : available;
     if (writeLength == 0) {
-        return 0;
+        return (0);
     }
     return (size_t)tud_cdc_n_write(0, buffer, writeLength);
 #elif defined(HW_CONSOLE_BACKEND_USB_SERIAL_JTAG_VFS)
-    ssize_t written = write(STDOUT_FILENO, buffer, length);
-    return (written > 0) ? (size_t)written : 0;
+    //---------------------------------
+    //  USB Serial JTAG VFS
+    //---------------------------------
+    size_t written = write(STDOUT_FILENO, buffer, length);
+    return ((written > 0) ? written : 0);
 #elif defined(HW_CONSOLE_BACKEND_USB_SERIAL_JTAG)
-    int written = usb_serial_jtag_write_bytes(buffer, length, 0);
-    if (written <= 0) {
-        return 0;
+    //---------------------------------
+    //  USB Serial JTAG
+    //---------------------------------
+    size_t written = 0;
+    int retryCounter = 0;
+    while (written < length) {
+        int chunkSizeWritten = usb_serial_jtag_write_bytes(buffer + written, (length - written), 0);
+        if (chunkSizeWritten > 0) {
+            // Did send some
+            written += chunkSizeWritten;
+            if (written >= length) {
+                break; // done
+            } // else: not all yet
+        } else {
+            // Nothing sent, TX buffer remains full?
+            if (retryCounter >= 3) {
+                hwConsoleTxFailures++;
+                break; // giving up (no monitor connected?)
+            }
+            retryCounter++;
+            if (retryCounter > hwConsoleTxMaxRetries) {
+                hwConsoleTxMaxRetries = retryCounter;
+            }
+        }
+        // Wait at most the time required to transmit one entire buffer, then try the rest
+        usb_serial_jtag_wait_tx_done(HW_CONSOLE_USB_TX_BUFFER_TICKS);
     }
-    //@@@TODO: for large logs (console commands, file lists) use usb_serial_jtag_wait_tx_done(ms) and loop until all bytes are transmitted
-    //@@@TODO: to prevent need for having large TX buffer
-    return (size_t)written;
+    return (written);
 #else
-    int written = uart_tx_chars(HW_CONSOLE_UART_NUM, buffer, (uint32_t)length);
-    if (written <= 0) {
-        return 0;
+    //---------------------------------
+    //  UART
+    //---------------------------------
+    size_t written = 0;
+    int retryCounter = 0;
+    while (written < length) {
+        int chunkSizeWritten = uart_tx_chars(HW_CONSOLE_UART_NUM, buffer + written, (uint32_t)(length - written));
+        if (chunkSizeWritten > 0) {
+            // Did send some
+            written += chunkSizeWritten;
+            if (written >= length) {
+                break; // done
+            } // else: not all yet
+        } else {
+            // Nothing sent, TX buffer remains full?
+            if (retryCounter >= 3) {
+                hwConsoleTxFailures++;
+                break; // giving up (no monitor connected?)
+            }
+            retryCounter++;
+            if (retryCounter > hwConsoleTxMaxRetries) {
+                hwConsoleTxMaxRetries = retryCounter;
+            }
+        }
+        // Wait at most the time required to transmit one entire buffer, then try the rest
+        uart_wait_tx_done(HW_CONSOLE_UART_NUM, HW_CONSOLE_UART_TX_BUFFER_TICKS);
     }
-    return (size_t)written;
+    return (written);
 #endif
 }

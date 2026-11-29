@@ -6,4 +6,5 @@
 void hwConsoleInit(void);
 bool hwConsoleReadChar(char *outChar);
 void hwConsoleFlush(void);
-size_t hwConsoleWriteNonBlocking(const char *buffer, size_t length);
+size_t hwConsoleWrite(const char *buffer, size_t length);
+void logConsoleTxStatistics(void);
