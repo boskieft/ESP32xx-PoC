@@ -33,14 +33,14 @@
 #define LOGV(format, ...) ESP_LOGV(TAG, format, ##__VA_ARGS__)
 
 // Log formatted text output without any prefix, no need for TAG
-#define LOG_PRINTF(format, ...) printf(format, ##__VA_ARGS__)
+#define LOG_PRINTF(format, ...) logPrintf(format, ##__VA_ARGS__)
 #else
-#define LOGE(format, ...) Serial.printf(format, ##__VA_ARGS__)
-#define LOGW(format, ...) Serial.printf(format, ##__VA_ARGS__)
-#define LOGI(format, ...) Serial.printf(format, ##__VA_ARGS__)
-#define LOGD(format, ...) Serial.printf(format, ##__VA_ARGS__)
-#define LOGV(format, ...) Serial.printf(format, ##__VA_ARGS__)
-#define LOG_PRINTF(format, ...) Serial.printf(format, ##__VA_ARGS__)
+#define LOGE(format, ...) printf(format, ##__VA_ARGS__)
+#define LOGW(format, ...) printf(format, ##__VA_ARGS__)
+#define LOGI(format, ...) printf(format, ##__VA_ARGS__)
+#define LOGD(format, ...) printf(format, ##__VA_ARGS__)
+#define LOGV(format, ...) printf(format, ##__VA_ARGS__)
+#define LOG_PRINTF(format, ...) logPrintf(format, ##__VA_ARGS__)
 #endif
 
 // Show the current log level for the module that calls this macro
@@ -65,6 +65,7 @@
 void showLogLevel(const char *tag);
 void setLogLevel(const char *tag, const esp_log_level_t level); // ESP_LOG_* value
 void setLogLevel(const char *tag, const char level);            // single char representing ESP_LOG_* value, e.g. 'E' for ESP_LOG_ERROR
+int logPrintf(const char *format, ...);
 
 // To start the logger, call this function in setup() with the default log level for all modules, e.g. ESP_LOG_DEBUG
 void startLogger(esp_log_level_t defaultLevel);

@@ -14,19 +14,23 @@
 static const char *TAG = "MAIN";
 
 void setup() {
+    startLogger(ESP_LOG_INFO); // default log level for all modules in src
+
     hal.begin(/*isRoundDisplay=*/false); // initialize the GPIO pins, based on the used ESP32xx model
     hal.setStatusLed(true);              // LED=On: setup() is running
 
-    startLogger(ESP_LOG_INFO); // default log level for all modules in src
+    startOledLog(); // initialize the OLED display, if present
+
+    hal.setNeoPixelEnable(true); // enable the data outputs for Neopixel ring and dotmatrix display
 
     // Instantiate the dotmatrix display only AFTER starting the HAL (to have the gpio pin numbers set)
     // Keep it in (heap) memory and set a global pointer to it
 #if (ENABLE_DOTMATRIX)
-    static DotMatrix dotMatrix(/*MOSI=*/hal.get_spi_MOSI_pin(), /*SCK=*/hal.get_spi_SCK_pin(), /*CS=*/hal.get_spi_CS_pin());
-    dotMatrixPtr = &dotMatrix;
+    ///////static DotMatrix dotMatrix(/*MOSI=*/hal.get_spi_MOSI_pin(), /*SCK=*/hal.get_spi_SCK_pin(), /*CS=*/hal.get_spi_CS_pin());
+    ///////////dotMatrixPtr = &dotMatrix;
+    dmx.start();
 #endif
 
-    startOledLog(); // initialize the OLED display, if present
     startWifi();
     startHttpServer();
     startNeopixelRing(); // initialize the Neopixel ring, if present

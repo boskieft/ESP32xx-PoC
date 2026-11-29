@@ -122,8 +122,10 @@ bool startNeopixelRing(void) {
         ESP_LOGI(TAG, "Neopixel ring is NOT rotatable");
     }
 
+#if (0) // moved to main
 #if (NEOPIXEL_ENABLE_OUTPUT_EVERY_WRITE == 0)
     hal.setNeoPixelEnable(true); // enable the data output
+#endif
 #endif
 
     npx.setAllPixels(neopixelBlack); // set all pixels to black

@@ -1,8 +1,4 @@
-/.dummy
-/.pio
-/.vscode
-/logs
-/managed_components
-/sdkconfig.*
-/CMakeLists.txt
-/dependencies.lock
+.dummy/
+.pio/
+.vscode/
+managed_components/

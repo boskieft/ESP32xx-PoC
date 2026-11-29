@@ -9,83 +9,16 @@
 #include "system.h"
 #include "dotmatrix.h"
 #include "neopixel_ring.h"
+#include "hw_console.h"
 
 #define TAG "CONS"
 
-static const int IO_STATUS_LED = 0;
-static const int IO_NEOPIXEL_ENABLE = 1;
-static const int IO_NEOPIXEL_DATA = 2;
-static const int IO_SPI_CLOCK = 3;
-static const int IO_SPI_MOSI = 4;
-static const int IO_SPI_CS = 5;
-
-static int selectedIo = IO_STATUS_LED; // default selected I/O
-
 static bool isNeopixelAnimationActive = false; // default: Neopixel ring is NOT active
-
-void toggleSelectedIo(void) {
-    switch (selectedIo) {
-    case IO_STATUS_LED:
-        hal.toggleStatusLed();
-        break;
-    case IO_NEOPIXEL_ENABLE:
-        hal.toggleNeoPixelEnable();
-        break;
-    case IO_NEOPIXEL_DATA:
-        hal.toggleNeoPixelData();
-        break;
-    case IO_SPI_CLOCK:
-        hal.toggleSpiClock();
-        break;
-    case IO_SPI_MOSI:
-        hal.toggleSpiMosi();
-        break;
-    case IO_SPI_CS:
-        hal.toggleSpiChipSelect();
-        break;
-    default:
-        LOGE("Unknown selected I/O=%d", selectedIo);
-        break;
-    }
-}
-
-void selectNextIo(void) {
-    switch (selectedIo) {
-    case IO_STATUS_LED:
-        selectedIo = IO_NEOPIXEL_ENABLE;
-        LOGI("I/O=NeoPixel Enable");
-        break;
-    case IO_NEOPIXEL_ENABLE:
-        selectedIo = IO_NEOPIXEL_DATA;
-        LOGI("I/O=NeoPixel Data");
-        break;
-    case IO_NEOPIXEL_DATA:
-        selectedIo = IO_SPI_CLOCK;
-        LOGI("I/O=SPI Clock");
-        break;
-    case IO_SPI_CLOCK:
-        selectedIo = IO_SPI_MOSI;
-        LOGI("I/O=SPI MOSI");
-        break;
-    case IO_SPI_MOSI:
-        selectedIo = IO_SPI_CS;
-        LOGI("I/O=SPI Chip Select");
-        break;
-    case IO_SPI_CS:
-        selectedIo = IO_STATUS_LED;
-        LOGI("I/O=Status LED");
-        break;
-    default:
-        LOGE("Unknown selected I/O=%d, using Status LED instead", selectedIo);
-        selectedIo = IO_STATUS_LED;
-        break;
-    }
-}
 
 void consoleLoop(unsigned long currentMillis) {
     // Simple console, using single char commands
-    if (Serial.available()) {
-        char cmd = Serial.read();
+    char cmd;
+    if (hwConsoleReadChar(&cmd)) {
         switch (cmd) {
         case '\r':
         case '\n':
@@ -103,8 +36,6 @@ void consoleLoop(unsigned long currentMillis) {
             LOG_PRINTF("n = network info\n");
             LOG_PRINTF("o = show millis() on OLED\n");
             LOG_PRINTF("O = clear OLED\n");
-            LOG_PRINTF("p = PXD normal output\n");
-            LOG_PRINTF("P = PXD 1 MHz signal output\n");
             LOG_PRINTF("q = toggle Neopixel ring animation\n");
             LOG_PRINTF("Q = erase Neopixel ring\n");
             LOG_PRINTF("k = kill Neopixel ring\n");
@@ -114,18 +45,16 @@ void consoleLoop(unsigned long currentMillis) {
             LOG_PRINTF("s = system info\n");
             LOG_PRINTF("x = show `Hello!` on dotMatrix\n");
             LOG_PRINTF("X = clear dotMatrix\n");
-            LOG_PRINTF("z = toggle selected I/O\n");
-            LOG_PRINTF("Z = select next I/O\n");
             LOG_PRINTF("0...6 = set log level for the console\n");
             break;
         case '*':
             LOG_PRINTF("Do restart...\n");
-            Serial.flush();
+            hwConsoleFlush();
             ESP.restart();
             break;
         case '!':
             LOG_PRINTF("Do crash...\n");
-            Serial.flush();
+            hwConsoleFlush();
             {
                 char *cptr = nullptr;
                 *cptr = '!';
@@ -169,14 +98,6 @@ void consoleLoop(unsigned long currentMillis) {
             oledLog.writeChar('\f');
             // Note: used text lib u8x8 does not support setPowerSave()
             break;
-        case 'p':
-            LOG_PRINTF("PXD normal output\n");
-            hal.setNeoPixelDataSignalGenerator(false);
-            break;
-        case 'P':
-            LOG_PRINTF("PXD 1 MHz signal output\n");
-            hal.setNeoPixelDataSignalGenerator(true);
-            break;
         case 'q':
             isNeopixelAnimationActive = !isNeopixelAnimationActive;
             break;
@@ -196,19 +117,13 @@ void consoleLoop(unsigned long currentMillis) {
             rotateRightRing();
             break;
         case 'x':
-            dotMatrixPtr->showMessage("Hello!");
+            dmx.showMessage("Hello!");
             break;
         case 'X':
-            dotMatrixPtr->showMessage("");
+            dmx.showMessage("");
             break;
         case 's':
             showSystemInfo();
-            break;
-        case 'z':
-            toggleSelectedIo();
-            break;
-        case 'Z':
-            selectNextIo();
             break;
         case ('0' + ESP_LOG_NONE):
         case ('0' + ESP_LOG_ERROR):

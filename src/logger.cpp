@@ -1,9 +1,31 @@
 #include <Arduino.h>
+#include <stdarg.h>
+#include <stdio.h>
 #include "logger.h"
 #include "system.h" // to show memory info ASAP at startup
-#define TAG "LOG_"  // each source file that uses the logger.h should define its own TAG, to be used in the LOGE/W/I/D/V macros
+#include "hw_console.h"
+#define TAG "LOG_" // each source file that uses the logger.h should define its own TAG, to be used in the LOGE/W/I/D/V macros
 
 static const char logLevelChars[] = "NEWIDV"; // single chars representing ESP_LOG_* values, same order as in esp_log_level_t
+
+static int writeFormattedLogNonBlocking(const char *format, va_list args) {
+    if (format == NULL) {
+        return 0;
+    }
+
+    char buffer[384];
+    int formattedLength = vsnprintf(buffer, sizeof(buffer), format, args);
+    if (formattedLength <= 0) {
+        return formattedLength;
+    }
+
+    size_t writeLength = (size_t)formattedLength;
+    if (writeLength >= sizeof(buffer)) {
+        writeLength = sizeof(buffer) - 1;
+    }
+    (void)hwConsoleWriteNonBlocking(buffer, writeLength);
+    return formattedLength;
+}
 
 static bool isValidLogLevel(esp_log_level_t level) {
     return ((level >= 0) && (level < strlen(logLevelChars)));
@@ -102,28 +124,15 @@ void setLogLevel(const char *tag, const char level) { // single char representin
 void startLogger(esp_log_level_t defaultLevel) {
 
     esp_log_level_set("*", ESP_LOG_DEBUG); // Set log level to include ESP_LOGD messages
+    delay(5000);                           // wait for monitor to open
 
-    // Start Serial, for:
-    // - LOG_PRINTF(), which actually translates to printf()
-    // - libraries (e.g. WiFiManager) that do not use ESP-IDF based logging
-    // - the console, to read commands
-    Serial.begin(115200);        // for library debug output, and for Platformio monitor
-    Serial.setDebugOutput(true); // enable debug output to serial, for library debug output
-    delay(5000);                 // wait for Platformio monitor to open
+    hwConsoleInit();
+    //@@@Copilot: Replace default ESP_LOG sink to prevent blocking when console transport is disconnected/full
+    (void)esp_log_set_vprintf(writeFormattedLogNonBlocking);
 
-    Serial.println("Serial logging started"); //@@@TODO: remove
-    /*
-    Serial.println("\n\n<<<<<<<<<<<<<<<<<<>>>>>>>>>>>>>>>>>>\nStarted serial logging\n"); // to clearly see where new logging starts
-    Serial.flush();                                                                       // wait for all serial output to be sent, before continuing with ESP-IDF logging
-    Serial.println("Hello world");
-    Serial.println("Hello world");
-    Serial.println("Hello world");
-    Serial.println("Hello world");
-    Serial.println("Hello world");
-    Serial.println("Hello world");
-    Serial.flush(); // wait for all serial output to be sent, before continuing with ESP-IDF logging
-    */
-    LOG_PRINTF("\n\n####################################\nStarted serial logging\n"); // to clearly see where new logging starts
+    delay(5000); // wait for monitor to open
+
+    LOG_PRINTF("\n\n####################################\nStarted ESP-IDF stdio logging\n"); // to clearly see where new logging starts
     logResetReason();
     showMemoryInfo();
 
@@ -134,4 +143,12 @@ void startLogger(esp_log_level_t defaultLevel) {
     setLogLevel("*", defaultLevel);       // default log level for all modules
     esp_log_level_set("*", defaultLevel); // default log level for all modules
     showLogLevel("*");                    // show the default log level for all modules
+}
+
+int logPrintf(const char *format, ...) {
+    va_list args;
+    va_start(args, format);
+    int result = writeFormattedLogNonBlocking(format, args);
+    va_end(args);
+    return result;
 }

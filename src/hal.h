@@ -57,7 +57,9 @@ class Hal {
                 digitalWrite(neopixel_data_gpio, LOW); // default to LOW
             }
 #endif
-            // SPI
+
+#if (0) ///////////////////
+        // SPI
             if (spi_SCK_gpio != GPIO_NUM_NC) {
                 pinMode(spi_SCK_gpio, OUTPUT);
                 digitalWrite(spi_SCK_gpio, LOW); // default to LOW
@@ -70,6 +72,7 @@ class Hal {
                 pinMode(spi_CS_gpio, OUTPUT);
                 digitalWrite(spi_CS_gpio, HIGH); // on SPI, CS is always active LOW, so default is HIGH
             }
+#endif
         }
     }
 
@@ -124,69 +127,19 @@ class Hal {
         }
     }
 
-    void toggleNeoPixelEnable(void) {
-        if (neopixel_enable_gpio != GPIO_NUM_NC) {
-            digitalWrite(neopixel_enable_gpio, !digitalRead(neopixel_enable_gpio));
-        }
-    }
-
-    void toggleNeoPixelData(void) {
-        if (neopixel_data_gpio != GPIO_NUM_NC) {
-            digitalWrite(neopixel_data_gpio, !digitalRead(neopixel_data_gpio));
-        }
-    }
-
-    void setNeoPixelDataSignalGenerator(bool isGenerator) {
-        if (isGenerator) {
-            // Generate a 1 MHz signal for the PXD test
-            // Actual Neopixel speed is 833 kHz (1200 ns pulse duration; dutycycle 25%=Off, 75%=On))
-            if (neopixel_data_gpio != GPIO_NUM_NC) {
-                ledcAttach(neopixel_data_gpio, /*freq=*/1000000, /*resolution=*/4); // 4 bits resolution
-                ledcWrite(neopixel_data_gpio, /*dutycycle*/ 8);                     // 50% duty cycle
-            }
-        } else {
-            // On/Off operation
-            if (neopixel_data_gpio != GPIO_NUM_NC) {
-                // Stop the signal generator, make it normal output again
-                ledcDetach(neopixel_data_gpio);
-                pinMode(neopixel_data_gpio, OUTPUT);
-                // Default is Off
-                digitalWrite(neopixel_data_gpio, LOW);
-            }
-        }
-    }
-
-    // SPI control functions
-    void toggleSpiClock(void) {
-        if (spi_SCK_gpio != GPIO_NUM_NC) {
-            digitalWrite(spi_SCK_gpio, !digitalRead(spi_SCK_gpio));
-        }
-    }
-
-    void toggleSpiMosi(void) {
-        if (spi_MOSI_gpio != GPIO_NUM_NC) {
-            digitalWrite(spi_MOSI_gpio, !digitalRead(spi_MOSI_gpio));
-        }
-    }
-
-    void toggleSpiChipSelect(void) {
-        if (spi_CS_gpio != GPIO_NUM_NC) {
-            digitalWrite(spi_CS_gpio, !digitalRead(spi_CS_gpio));
-        }
-    }
-
     // Getters for I2C pin numbers, to allow init outside this HAL
     gpio_num_t get_i2c_SCL_gpio() { return i2c_SCL_gpio; }
 
     gpio_num_t get_i2c_SDA_gpio() { return i2c_SDA_gpio; }
 
-    // Getters for SPI pin numbers, to allow init outside this HAL
+#if (0)
+    // Getters for SPI pin numbers, to allow init outside this HAL  @@@TODO: remove, using #define instead
     gpio_num_t get_spi_CS_pin() { return spi_CS_gpio; }
 
     gpio_num_t get_spi_SCK_pin() { return spi_SCK_gpio; }
 
     gpio_num_t get_spi_MOSI_pin() { return spi_MOSI_gpio; }
-
+#endif
     // Getter for Neopixel data pin number, to allow init outside this HAL
     // (enable can be done by the HAL itself)
     gpio_num_t get_neopixel_data_pin() { return neopixel_data_gpio; }

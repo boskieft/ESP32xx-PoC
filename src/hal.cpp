@@ -1,5 +1,5 @@
 #include "hal.h"
-
+#define TAG "HAL"
 Hal hal; // instance of the HAL
 
 /*
@@ -17,6 +17,7 @@ Hal hal; // instance of the HAL
 bool Hal::setGpioPins(void) {
     bool rv = true;
     const char *esp32Model = ESP.getChipModel();
+    ESP_LOGI(TAG, "Set GPIO pins for ESP32xx model=`%s`", esp32Model);
 
     if (strcmp(esp32Model, "ESP32-D0WD-V3") == 0) {
         //-----------------------------------------------------------
@@ -106,6 +107,7 @@ bool Hal::setGpioPins(void) {
         i2c_SDA_gpio = (gpio_num_t)22;
     } else {
         // Unknown breakout board, no GPIO pins
+        ESP_LOGE(TAG, "Unknown ESP32 model=`%s`", esp32Model);
         rv = false;
     }
     return rv;
