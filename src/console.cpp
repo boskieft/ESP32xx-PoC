@@ -1,147 +1,193 @@
+/*
+***********************************************************************************************************************
+    ESP-IDF based logging to the console
+
+    Copyright (c) 2026 Erik Boskieft. All rights reserved.
+    Released under the MIT License, see the LICENSE file for details.
+***********************************************************************************************************************
+*/
 #include <Arduino.h>
-#include <AsyncTCP.h>
-#include <WiFi.h>
+#include <stdarg.h>
+#include <stdio.h>
 
-#include "hal.h"
-#include "logger.h"
-#include "oled.h"
-#include "mynetwork.h"
-#include "system.h"
-#include "dotmatrix.h"
-#include "neopixel_ring.h"
-#include "hw_console.h"
+#include "console.h"
+#include "console_driver.h"
+#include "system.h" // to show memory info ASAP at startup
 
-#define TAG "CONS"
+#define TAG "CONSOL"
 
-static bool isNeopixelAnimationActive = false; // default: Neopixel ring is NOT active
+Console console;
 
-void consoleLoop(unsigned long currentMillis) {
-    // Simple console, using single char commands
-    char cmd;
-    if (hwConsoleReadChar(&cmd)) {
-        switch (cmd) {
-        case '\r':
-        case '\n':
-            // ignore
-            break;
-        case '?':
-            LOG_PRINTF("* = restart\n");
-            LOG_PRINTF("! = crash\n");
-            LOG_PRINTF("a = analog read (mV)\n");
-            LOG_PRINTF("d = disconnect WiFi (and reconnect) - using reconnect()\n");
-            LOG_PRINTF("D = disconnect WiFi (and reconnect) - using disconnect()\n");
-            LOG_PRINTF("f = forget network settings (and disconnect)\n");
-            LOG_PRINTF("l = endless loop (Watchdog should reset the system)\n");
-            LOG_PRINTF("m = memory info\n");
-            LOG_PRINTF("n = network info\n");
-            LOG_PRINTF("o = show millis() on OLED\n");
-            LOG_PRINTF("O = clear OLED\n");
-            LOG_PRINTF("q = toggle Neopixel ring animation\n");
-            LOG_PRINTF("Q = erase Neopixel ring\n");
-            LOG_PRINTF("k = kill Neopixel ring\n");
-            LOG_PRINTF("= = log statistics\n");
-            LOG_PRINTF("- = rotate Neopixel ring to the left\n");
-            LOG_PRINTF("+ = rotate Neopixel ring to the right\n");
-            LOG_PRINTF("s = system info\n");
-            LOG_PRINTF("x = show `Hello!` on dotMatrix\n");
-            LOG_PRINTF("X = clear dotMatrix\n");
-            LOG_PRINTF("0...6 = set log level for the console\n");
-            break;
-        case '*':
-            LOG_PRINTF("Do restart...\n");
-            hwConsoleFlush();
-            ESP.restart();
-            break;
-        case '!':
-            LOG_PRINTF("Do crash...\n");
-            hwConsoleFlush();
-            {
-                char *cptr = nullptr;
-                *cptr = '!';
-            }
-            break;
-        case 'a': {
-            LOG_PRINTF("Analog read: %u mV\n", hal.readAnalog());
-        } break;
-        case 'd':
-            LOG_PRINTF("Do disconnect/reconnect WiFi - using reconnect()\n");
-            if (!WiFi.reconnect()) {
-                LOGE("ERROR: Failed to reconnect WiFi");
-            }
-            break;
-        case 'D':
-            LOG_PRINTF("Do disconnect/reconnect WiFi - using disconnect()\n");
-            if (!WiFi.disconnect(/*radio Off*/ false, /*erase AP info*/ false)) {
-                LOGE("ERROR: Failed to disconnect WiFi");
-            }
-            break;
-        case 'f':
-            forgetNetwork();
-            break;
-        case 'l':
-            LOG_PRINTF("Entering endless loop, the Watchdog should reset the system soon...\n");
-            while (true) {
-                // Endless loop
-            }
-            break;
-        case 'm':
-            showMemoryInfo();
-            break;
-        case 'n':
-            showNetworkInfo();
-            break;
-        case 'o':
-            oledLog.print(millis());
-            oledLog.writeChar('\n');
-            break;
-        case 'O':
-            oledLog.writeChar('\f');
-            // Note: used text lib u8x8 does not support setPowerSave()
-            break;
-        case 'q':
-            isNeopixelAnimationActive = !isNeopixelAnimationActive;
-            break;
-        case 'Q':
-            allBlackNeopixelRing();
-            break;
-        case '/':
-            killNeopixelRing();
-            break;
-        case '=':
-            logNeopixelStatistics();
-            logConsoleTxStatistics();
-            break;
-        case '-':
-            rotateLeftRing();
-            break;
-        case '+':
-            rotateRightRing();
-            break;
-        case 'x':
-            dmx.showMessage("Hello!");
-            break;
-        case 'X':
-            dmx.showMessage("");
-            break;
-        case 's':
-            showSystemInfo();
-            break;
-        case ('0' + ESP_LOG_NONE):
-        case ('0' + ESP_LOG_ERROR):
-        case ('0' + ESP_LOG_WARN):
-        case ('0' + ESP_LOG_INFO):
-        case ('0' + ESP_LOG_DEBUG):
-        case ('0' + ESP_LOG_VERBOSE):
-        case ('0' + ESP_LOG_VERBOSE + 1): // out of range, use to test error handling
-            LOG_SET_LEVEL((esp_log_level_t)(cmd - '0'));
-            LOG_SHOW_LEVEL();
-            break;
-        default:
-            LOG_PRINTF("Unknown command=`%c`\n", cmd);
-            break;
+//=============================================================================
+//  Console output functions
+//=============================================================================
+//---------------------------------------------------------
+//  Formatted write to the consoleDriver
+//---------------------------------------------------------
+void Console::formattedWrite(const char *format, va_list args) {
+    if (format == nullptr) {
+        return;
+    }
+
+    char buffer[384];
+    int len = vsnprintf(buffer, sizeof(buffer), format, args);
+    if (len <= 0) { // format error or empty output
+        return;
+    }
+
+    if (len >= sizeof(buffer)) { // buffer too small, output truncated
+        len = sizeof(buffer) - 1;
+    }
+    consoleDriver.writeBuffer(buffer, len);
+}
+
+//---------------------------------------------------------
+//  Static wrapper used by esp_log_set_vprintf()
+//---------------------------------------------------------
+inline static int consoleFormattedWrite(const char *format, va_list args) {
+    console.formattedWrite(format, args);
+    return (0); // esp_log_set_vprintf() expects an int return value
+}
+
+//---------------------------------------------------------
+//  Printf to the console
+//---------------------------------------------------------
+void Console::logPrintf(const char *format, ...) {
+    va_list args;
+    va_start(args, format);
+    console.formattedWrite(format, args);
+    va_end(args);
+}
+
+//=============================================================================
+//  Log level functions
+//=============================================================================
+//---------------------------------------------------------
+//  Show the log level for the 'tag' module
+//---------------------------------------------------------
+void Console::showLogLevel(const char *tag) {
+    if (tag == NULL) {
+        ESP_LOGE(TAG, "ERROR: tag is NULL, cannot show log level");
+        return;
+    }
+    esp_log_level_t level = esp_log_level_get(tag);
+
+    if (isValidLogLevel(level)) {
+        console.logPrintf("Log level=%d(%c) for tag=`%s`\n", level, levelToChar(level), tag);
+    } else {
+        console.logPrintf("ERROR: Invalid log level=%d for tag=`%s`\n", level, tag);
+    }
+
+    console.logPrintf("------------------------------------\n");
+    ESP_LOGE(tag, "ERROR test message");
+    ESP_LOGW(tag, "WARNING test message");
+    ESP_LOGI(tag, "INFO test message");
+    ESP_LOGD(tag, "DEBUG test message");
+    ESP_LOGV(tag, "VERBOSE test message");
+    console.logPrintf("------------------------------------\n");
+}
+
+//---------------------------------------------------------
+//  Set the log level for the 'tag' module
+//  using ESP_LOG_* numeric value
+//---------------------------------------------------------
+void Console::setLogLevel(const char *tag, const esp_log_level_t level) { // ESP_LOG_* numeric value
+    if (tag == NULL) {
+        ESP_LOGE(TAG, "ERROR: tag is NULL, cannot set log level");
+        return;
+    }
+    if (isValidLogLevel(level)) {
+        esp_log_level_t maxLevel = getMaxLogLevel();
+        if (level > maxLevel) {
+            ESP_LOGW(TAG, "WARNING: Log level=%d(%c) for tag=`%s` is higher than limit=%d(%c) in platformio.ini",
+                     level, levelToChar(level),
+                     tag,
+                     maxLevel, levelToChar(maxLevel));
+        }
+        esp_log_level_set(tag, level); // for this module
+    } else {
+        ESP_LOGE(TAG, "ERROR: Invalid log level=%d for tag=`%s`, using DEBUG instead", level, tag);
+        esp_log_level_set(tag, ESP_LOG_DEBUG); // for this module
+    }
+}
+
+//---------------------------------------------------------
+//  Set the log level for the 'tag' module
+//  using single char representing ESP_LOG_* value
+//---------------------------------------------------------
+void Console::setLogLevel(const char *tag, const char level) { // single char representing ESP_LOG_* value, e.g. 'E' for ESP_LOG_ERROR
+    if (tag == NULL) {
+        ESP_LOGE(TAG, "ERROR: tag is NULL, cannot set log level");
+        return;
+    }
+    for (int i = 0; i < strlen(logLevelChars); i++) {
+        if (logLevelChars[i] == level) {
+            setLogLevel(tag, (esp_log_level_t)i);
+            return;
         }
     }
-    if (isNeopixelAnimationActive) {
-        loopNeopixelRing(currentMillis);
+    ESP_LOGE(TAG, "ERROR: Invalid log level=`%c` for tag=`%s`, using DEBUG instead", level, tag);
+    esp_log_level_set(tag, ESP_LOG_DEBUG); // for the named module
+}
+
+//=============================================================================
+//  Start the console
+//
+//  Specify the default log level for all modules, e.g. ESP_LOG_DEBUG
+//  Can be overruled per module with setLogLevel(TAG, ...)
+//=============================================================================
+void Console::start(esp_log_level_t defaultLevel) {
+    esp_log_level_set("*", ESP_LOG_DEBUG); // start with DEBUG, set to defaultLevel later
+    consoleDriver.init();
+    delay(5000); // wait for monitor to open
+
+    // Replace default ESP_LOG sink to prevent blocking when consoleDriver transport is disconnected/full
+    esp_log_set_vprintf(consoleFormattedWrite);
+
+    logPrintf("\n\n####################################\n"); // to clearly see where new logging starts
+    logPrintf("Started ESP-IDF logger version=%d\n", CONFIG_LOG_VERSION);
+    esp_log_level_t maxLevel = console.getMaxLogLevel();
+    logPrintf("Configured maximum log level=%d(%c)\n", maxLevel, console.levelToChar(maxLevel));
+    logResetReason();
+    showMemoryInfo();
+
+    logPrintf("Setting default: "); // no "\n" here, so log line about setting the level continues on the same line
+    setLogLevel("*", defaultLevel); // set default log level for all modules
+    showLogLevel("*");              // show the default log level for all modules
+}
+
+//=============================================================================
+//  Console commands for console itself
+//=============================================================================
+class ConsoleConsole : public ConsoleCommand {
+  public:
+    ConsoleConsole() : ConsoleCommand("log") {} // constructor to set keyword
+
+    void usage(void) const {
+        console.logPrintf("---Usage---");
+        console.logPrintf("%s \t\t\tShow info", getKeyword());
+        console.logPrintf("%s <TAG> <n|e|w|i|d|v>\tSet log level for <TAG> module", getKeyword());
     }
+
+    virtual void doCommand(uint8_t argc, char *argv[]) const {
+        console.logPrintf(""); // always start on new line
+        if (argc == 1) {
+            // Log the diagnostics of the driver, the Console itself does not have any
+            consoleDriver.logDiagnostics();
+        } else {
+            // Other commands
+            if ((argc == 2) && (strcmp(argv[1], "?") == 0)) {
+                usage();
+            } else if (argc == 3) {
+                console.setLogLevel(argv[1], toupper(argv[2][0]));
+            } else {
+                console.logPrintf("ERROR: Invalid argument, use `%s ?` for usage", argv[0]);
+            }
+        }
+    }
+};
+
+extern "C" ConsoleCommand *getConsoleConsole() {
+    static ConsoleConsole instance; // instantiate as static object
+    return &instance;
 }

@@ -2,7 +2,7 @@
 #include <WiFi.h>
 #include <ESPAsyncWebServer.h>
 
-#include "logger.h"
+#include "console.h"
 
 static const char *TAG = "HTTP";
 
@@ -29,13 +29,13 @@ static const size_t htmlContentLength = strlen(htmlContent);
 static AsyncWebServer server(80);
 
 void startHttpServer(void) {
-    LOGI("Starting HTTP server...");
+    ESP_LOGI(TAG, "Starting HTTP server...");
     server.on("/", AsyncWebRequestMethod::HTTP_GET, // fully qualified name, to avoid conflict with same name in WiFiManager.h
               [](AsyncWebServerRequest *request) {
-                  LOGI("Request from %s", request->client()->remoteIP().toString().c_str());
+                  ESP_LOGI(TAG, "Request from %s", request->client()->remoteIP().toString().c_str());
                   request->send(200, "text/html", (uint8_t *)htmlContent, htmlContentLength);
               });
 
     server.begin();
-    LOGI("HTTP server started on `%s` =  http://%s", WiFi.getHostname(), WiFi.localIP().toString().c_str());
+    ESP_LOGI(TAG, "HTTP server started on `%s` =  http://%s", WiFi.getHostname(), WiFi.localIP().toString().c_str());
 }

@@ -1,9 +1,9 @@
 #include <Arduino.h>
 #include "hal.h"
-#include "logger.h"
 #include "oled.h"
 #include "mynetwork.h"
-#include "console.h"
+#include "console.h"         // for init() of consoleDriver
+#include "console_handler.h" // for loop() console commands
 #include "httpserver.h"
 #include "system.h" // for loop() statistics
 #include "dotmatrix.h"
@@ -14,7 +14,7 @@
 static const char *TAG = "MAIN";
 
 void setup() {
-    startLogger(ESP_LOG_INFO); // default log level for all modules in src
+    console.start(ESP_LOG_DEBUG); // start the console with default log level
 
     hal.begin(/*isRoundDisplay=*/false); // initialize the GPIO pins, based on the used ESP32xx model
     hal.setStatusLed(true);              // LED=On: setup() is running
@@ -26,8 +26,6 @@ void setup() {
     // Instantiate the dotmatrix display only AFTER starting the HAL (to have the gpio pin numbers set)
     // Keep it in (heap) memory and set a global pointer to it
 #if (ENABLE_DOTMATRIX)
-    ///////static DotMatrix dotMatrix(/*MOSI=*/hal.get_spi_MOSI_pin(), /*SCK=*/hal.get_spi_SCK_pin(), /*CS=*/hal.get_spi_CS_pin());
-    ///////////dotMatrixPtr = &dotMatrix;
     dmx.start();
 #endif
 
@@ -36,8 +34,8 @@ void setup() {
     startNeopixelRing(); // initialize the Neopixel ring, if present
     enableLoopWDT();     // enable the Watchdog for this task
 
-    LOGI("Setup complete");
-    LOG_PRINTF("Starting console (`?` for menu)\n");
+    ESP_LOGI(TAG, "Setup complete");
+    console.logPrintf("Starting console (`?` for menu)\n");
 
     hal.setStatusLed(false); // LED=Off: setup() is complete
 }
@@ -62,9 +60,9 @@ void loop() {
     previousMillis = currentMillis;
 
     //--------------------------------------------------
-    // Console
+    // Handle console input
     //--------------------------------------------------
-    consoleLoop(currentMillis);
+    consoleInputHandler(currentMillis);
 
     //--------------------------------------------------
     // Every new microprocessor second

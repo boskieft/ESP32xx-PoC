@@ -2,7 +2,7 @@
 #include <driver/gpio.h>
 
 #include "hal.h"
-#include "logger.h" // to set log levels
+#include "console.h" // to set log levels
 #include "neopixel.h"
 #include "neopixel_ring.h"
 
@@ -101,9 +101,9 @@ bool startNeopixelRing2(void) {
 #endif
 
 bool startNeopixelRing(void) {
-    setLogLevel("NPIX", ESP_LOG_DEBUG);
-    setLogLevel("I2S_", ESP_LOG_DEBUG);
-    setLogLevel("RING", ESP_LOG_DEBUG);
+    console.setLogLevel("NPIX", ESP_LOG_DEBUG);
+    console.setLogLevel("I2S_", ESP_LOG_DEBUG);
+    console.setLogLevel("RING", ESP_LOG_DEBUG);
 
     gpio_num_t dataPin = hal.get_neopixel_data_pin();
 
@@ -330,7 +330,7 @@ void loopNeopixelRing(unsigned long currentMillis) {
 #if (NEOPIXEL_ENABLE_SECOND_RING)
             npx2.brightness = npx.brightness;
 #endif
-            ESP_LOGD("Neopixel", "Poti=%u, brightness=%u", potiValue, npx.brightness);
+            ESP_LOGD(TAG, "Poti=%u, brightness=%u", potiValue, npx.brightness);
             potiValue = newPotiValue;
         }
         readPotiTimeoutMillis = currentMillis + 10;

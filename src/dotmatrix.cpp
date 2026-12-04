@@ -1,5 +1,5 @@
 #define TAG "DOTM"
-#include "logger.h"
+#include "console.h"
 #include "dotmatrix.h"
 ///////////#include "drivers/hal.h" // for DOTMATRIX_CS_PIN
 
@@ -37,7 +37,7 @@ DotMatrix dmx = DotMatrix(DOTMATRIX_MOSI_PIN, DOTMATRIX_SCK_PIN, DOTMATRIX_CS_PI
 //  Call once during setup
 //---------------------------------------
 bool DotMatrix::start(void) {
-    LOGI("Starting dotmatrix display");
+    ESP_LOGI(TAG, "Starting dotmatrix display");
     begin(); // init MD_Parola
 
     setIntensity(1);                 // initial dotmatrix intensity [0,15]
@@ -93,7 +93,7 @@ void DotMatrix::loop(time_t clockTime, bool newMinute) {
             // Scroll in new time
             tm *tmClock = localtime(&clockTime);
             sprintf(msg, "%02d:%02d", tmClock->tm_hour, tmClock->tm_min);
-            LOGI("time=`%s`", msg);
+            ESP_LOGI(TAG, "time=`%s`", msg);
             displayClear();
             displayText(msg, PA_CENTER, 50, 0, PA_SCROLL_UP, PA_NO_EFFECT);
             displayReset();
@@ -110,7 +110,7 @@ void DotMatrix::loop(time_t clockTime, bool newMinute) {
         break;
 
     default:
-        LOGE("ERROR: Invalid dotmatrixState=%d", dotmatrixState);
+        ESP_LOGE(TAG, "ERROR: Invalid dotmatrixState=%d", dotmatrixState);
         dotmatrixState = 0;
         break;
     }

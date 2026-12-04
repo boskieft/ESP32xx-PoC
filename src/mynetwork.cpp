@@ -5,7 +5,7 @@
 #include <Ticker.h>      // for reconnect timer
 #include <Preferences.h> // for hostname in NVS
 
-#include "logger.h"
+#include "console.h"
 #include "hal.h"
 
 #define TAG "NETW"
@@ -28,31 +28,31 @@ static void readHostnameFromNvs(void) {
     Preferences prefs;
     if (!prefs.begin(nvsNamespace, /*readOnly=*/true)) {
         // Possibly first boot, so no NVS namespace yet
-        LOGW("WARNING: Failed to open NVS namespace=`%s` for read, will use default hostname instead", nvsNamespace);
+        ESP_LOGW(TAG, "WARNING: Failed to open NVS namespace=`%s` for read, will use default hostname instead", nvsNamespace);
         return;
     }
 
     char tmpName[sizeof(hostname)] = "";
     if ((prefs.isKey(nvsHostnameKey)) && (prefs.getString(nvsHostnameKey, tmpName, (sizeof(tmpName) - 1)))) {
-        LOGI("Have read hostname=`%s` from NVS", tmpName);
+        ESP_LOGI(TAG, "Have read hostname=`%s` from NVS", tmpName);
         strlcpy(hostname, tmpName, sizeof(hostname));
     } else {
         // Possibly deleted the hostname key from NVS
-        LOGW("WARNING: Failed to read key=`%s` from NVS namespace=`%s`, will use default hostname instead", nvsHostnameKey, nvsNamespace);
+        ESP_LOGW(TAG, "WARNING: Failed to read key=`%s` from NVS namespace=`%s`, will use default hostname instead", nvsHostnameKey, nvsNamespace);
     }
     prefs.end();
 }
 
 static void writeHostnameToNvs(const char *name) {
     Preferences prefs;
-    LOGI("Write hostname=`%s` to NVS", name);
+    ESP_LOGI(TAG, "Write hostname=`%s` to NVS", name);
     if (!prefs.begin(nvsNamespace, /*readOnly=*/false)) {
-        LOGE("ERROR: Failed to open NVS namespace=`%s` for write", nvsNamespace);
+        ESP_LOGE(TAG, "ERROR: Failed to open NVS namespace=`%s` for write", nvsNamespace);
         return;
     }
 
     if (prefs.putString(nvsHostnameKey, name) == 0) {
-        LOGE("ERROR: Failed to write hostname to NVS");
+        ESP_LOGE(TAG, "ERROR: Failed to write hostname to NVS");
     }
     prefs.end();
     return;
@@ -60,14 +60,14 @@ static void writeHostnameToNvs(const char *name) {
 
 static void deleteHostnameFromNvs(void) {
     Preferences prefs;
-    LOGI("Deleting hostname from NVS");
+    ESP_LOGI(TAG, "Deleting hostname from NVS");
     if (!prefs.begin(nvsNamespace, /*readOnly=*/false)) {
-        LOGE("ERROR: Failed to open NVS namespace=`%s` to delete hostname", nvsNamespace);
+        ESP_LOGE(TAG, "ERROR: Failed to open NVS namespace=`%s` to delete hostname", nvsNamespace);
         return;
     }
 
     if (!prefs.remove(nvsHostnameKey)) {
-        LOGE("ERROR: Failed to delete hostname key=`%s` from NVS namespace=`%s`", nvsHostnameKey, nvsNamespace);
+        ESP_LOGE(TAG, "ERROR: Failed to delete hostname key=`%s` from NVS namespace=`%s`", nvsHostnameKey, nvsNamespace);
     }
     prefs.end();
 }
@@ -77,7 +77,7 @@ static void deleteHostnameFromNvs(void) {
 //  Forget network settings
 //--------------------------------------------------
 void forgetNetwork(void) {
-    LOG_PRINTF("Do forget the network settings\n");
+    console.logPrintf("Do forget the network settings\n");
     WiFi.disconnect(/*radio Off*/ false, /*erase AP info*/ true);
 #ifdef CHANGE_HOSTNAME_ON_PORTAL
     deleteHostnameFromNvs();
@@ -88,11 +88,11 @@ void forgetNetwork(void) {
 //  Show network info
 //--------------------------------------------------
 void showNetworkInfo(void) {
-    LOG_PRINTF("---Network---\n");
-    LOG_PRINTF("Hostname=`%s`\n", WiFi.getHostname());
-    LOG_PRINTF("IP address=`%s`\n", WiFi.localIP().toString().c_str());
-    LOG_PRINTF("MAC address=`%s`\n", WiFi.macAddress().c_str());
-    LOG_PRINTF("WiFi signal (dBm)=%d\n", WiFi.RSSI());
+    console.logPrintf("---Network---\n");
+    console.logPrintf("Hostname=`%s`\n", WiFi.getHostname());
+    console.logPrintf("IP address=`%s`\n", WiFi.localIP().toString().c_str());
+    console.logPrintf("MAC address=`%s`\n", WiFi.macAddress().c_str());
+    console.logPrintf("WiFi signal (dBm)=%d\n", WiFi.RSSI());
 }
 
 //--------------------------------------------------
@@ -103,15 +103,15 @@ static Ticker wifiReconnectWatchdogTimer;
 
 static void wifiReconnectWatchdog(void) {
     if (WiFi.status() != WL_CONNECTED) {
-        LOGW("WiFi reconnect watchdog: reconnecting...");
+        ESP_LOGW(TAG, "WiFi reconnect watchdog: reconnecting...");
         if (WiFi.reconnect()) {
-            LOGI("WiFi reconnect watchdog: reconnected now, done");
+            ESP_LOGI(TAG, "WiFi reconnect watchdog: reconnected now, done");
         } else {
-            LOGW("WiFi reconnect watchdog: could not reconnect, retrying...");
+            ESP_LOGW(TAG, "WiFi reconnect watchdog: could not reconnect, retrying...");
             wifiReconnectWatchdogTimer.once(WIFI_RECONNECT_WATCHDOG_SECONDS, wifiReconnectWatchdog); // retry to reconnect in X seconds
         }
     } else {
-        LOGI("WiFi reconnect watchdog: already (re)connected, done");
+        ESP_LOGI(TAG, "WiFi reconnect watchdog: already (re)connected, done");
     }
 }
 
@@ -119,23 +119,23 @@ static void wifiReconnectWatchdog(void) {
 //  WiFi callbacks
 //--------------------------------------------------
 static void wifi_config_mode_cb(WiFiManager *wm) {
-    LOGI("Entered WiFi config mode, captive portal on SSID=`%s`", wm->getConfigPortalSSID().c_str());
+    ESP_LOGI(TAG, "Entered WiFi config mode, captive portal on SSID=`%s`", wm->getConfigPortalSSID().c_str());
 }
 
 static void wifi_saved_cb(void) {
-    LOGI("WiFi config saved, connect to router=`%s`", WiFi.SSID().c_str());
+    ESP_LOGI(TAG, "WiFi config saved, connect to router=`%s`", WiFi.SSID().c_str());
     shouldSaveConfig = true; // flag to save hostname to NVS, after WiFiManager has finished
 }
 
 static void wifi_connected_cb(WiFiEvent_t event, WiFiEventInfo_t info) {
     // Don't try to log the IP address right now, because it may not be available yet
-    LOGI("WiFi reconnected on channel=%u", (unsigned)info.wifi_sta_connected.channel);
+    ESP_LOGI(TAG, "WiFi reconnected on channel=%u", (unsigned)info.wifi_sta_connected.channel);
 }
 
 static void wifi_disconnected_cb(WiFiEvent_t event, WiFiEventInfo_t info) {
-    LOGW("WARNING: WiFi is disconnected, reason=%u", (unsigned)info.wifi_sta_disconnected.reason);
+    ESP_LOGW(TAG, "WARNING: WiFi is disconnected, reason=%u", (unsigned)info.wifi_sta_disconnected.reason);
     if (!WiFi.getAutoReconnect()) {
-        LOGI("Standard WiFi auto reconnect is NOT enabled -> Start watchdog");
+        ESP_LOGI(TAG, "Standard WiFi auto reconnect is NOT enabled -> Start watchdog");
         wifiReconnectWatchdogTimer.detach();                                                     // stop timer, to prevent duplicate reconnect in case we get reconnected automatically
         wifiReconnectWatchdogTimer.once(WIFI_RECONNECT_WATCHDOG_SECONDS, wifiReconnectWatchdog); // try to reconnect after X time in seconds
     } // else: standard WiFi auto reconnect will a handle the reconnect, no need for watchdog
@@ -146,14 +146,14 @@ static void wifi_disconnected_cb(WiFiEvent_t event, WiFiEventInfo_t info) {
 //--------------------------------------------------
 void startWifi(void) {
     WiFiManager wm; // local initialization, once its business is done, there is no need to keep it around
-    LOGI("Starting WiFi...");
+    ESP_LOGI(TAG, "Starting WiFi...");
 
     //-----------------------------------------------------------
     // Reset WiFi button handling
     //-----------------------------------------------------------
     delay(100); // wait a little, to prevent false button press detection during bootup (pullup resistor needs to charge the input capacitor)
     if (hal.isButtonPressed()) {
-        LOGW("WARNING: WiFi Reset button pressed, resetting settings...");
+        ESP_LOGW(TAG, "WARNING: WiFi Reset button pressed, resetting settings...");
         wm.resetSettings(); // results in starting the captive portal later on
 #ifdef CHANGE_HOSTNAME_ON_PORTAL
         deleteHostnameFromNvs();
@@ -170,7 +170,7 @@ void startWifi(void) {
     wm.addParameter(&hostnameParam);
     readHostnameFromNvs(); // read the hostname from NVS, so it can be used as default value on captive portal
 #endif
-    LOGI("Using hostname=`%s`", hostname);
+    ESP_LOGI(TAG, "Using hostname=`%s`", hostname);
     WiFi.setHostname(hostname); // do this BEFORE wm.autoConnect(), to make it working over 4G+VPN as well
     wm.setAPCallback(wifi_config_mode_cb);
     wm.setSaveConfigCallback(wifi_saved_cb);
@@ -182,7 +182,7 @@ void startWifi(void) {
     if (wm.autoConnect(captivePortalSSID)) { // Access Point without password, to be used as captive portal in case
         // Connected to the WiFi Router now
         delay(100); // wait a little for the WiFi Manager to complete sending log lines
-        LOGI("Connected to WiFi=`%s`, RSSI (dBm)=%d", WiFi.SSID().c_str(), WiFi.RSSI());
+        ESP_LOGI(TAG, "Connected to WiFi=`%s`, RSSI (dBm)=%d", WiFi.SSID().c_str(), WiFi.RSSI());
 
         if (shouldSaveConfig) {
 #ifdef CHANGE_HOSTNAME_ON_PORTAL
@@ -192,20 +192,20 @@ void startWifi(void) {
             if ((newHostname != nullptr) && (newHostname[0] != '\0')) {
                 strlcpy(hostname, newHostname, sizeof(hostname)); // use new
             } else {                                              // else: keep using the old of default hostname
-                LOGW("WARNING: Hostname was empty on captive portal, keep using old or default hostname=`%s`", hostname);
+                ESP_LOGW(TAG, "WARNING: Hostname was empty on captive portal, keep using old or default hostname=`%s`", hostname);
             }
             // Always save (even when using default), bacause it may not be in NVS yet
             writeHostnameToNvs(hostname);
 #endif
             // Without restart, HTTP Server will not respond properly
-            LOGI("Restarting system to apply new WiFi config");
+            ESP_LOGI(TAG, "Restarting system to apply new WiFi config");
             ESP.restart();
             while (true) {
                 delay(1000); // wait for restart
             }
 
         } else {
-            LOGI("WiFi config unchanged");
+            ESP_LOGI(TAG, "WiFi config unchanged");
         }
 
         //-----------------------------------------------------------
@@ -224,6 +224,6 @@ void startWifi(void) {
         WiFi.onEvent(wifi_disconnected_cb, WiFiEvent_t::ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
     } else {
         // Should NOT come here
-        LOGE("ERROR: Failed to connect");
+        ESP_LOGE(TAG, "ERROR: Failed to connect");
     }
 }
