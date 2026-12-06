@@ -10,8 +10,6 @@
 
 #define NEOPIXEL_ENABLE_SECOND_RING 0 // to enable 2nd ring, also disable the Dotmatrix in main.cpp
 
-#define NEOPIXEL_ENABLE_OUTPUT_EVERY_WRITE 0
-
 #if (1 == 1)
 //-----------------
 //  9x RGBW ring
@@ -90,10 +88,6 @@ bool startNeopixelRing2(void) {
     npx2.begin(PIXEL2_COUNT, dataPin);
     //@@@TODO: error handling
 
-#if (NEOPIXEL_ENABLE_OUTPUT_EVERY_WRITE == 0) //@@@TODO: do not enable/disable for every write, will give CONFLICT between ring1 and ring2
-    hal.setNeoPixelEnable(true);              // enable the data output
-#endif
-
     npx2.setAllPixels(neopixelBlack); // set all pixels to black
     npx2.show();                      // send the data to the Neopixel ring
     return (true);
@@ -121,12 +115,6 @@ bool startNeopixelRing(void) {
     } else {
         ESP_LOGI(TAG, "Neopixel ring is NOT rotatable");
     }
-
-#if (0) // moved to main
-#if (NEOPIXEL_ENABLE_OUTPUT_EVERY_WRITE == 0)
-    hal.setNeoPixelEnable(true); // enable the data output
-#endif
-#endif
 
     npx.setAllPixels(neopixelBlack); // set all pixels to black
     npx.show();                      // send the data to the Neopixel ring
