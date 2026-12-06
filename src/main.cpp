@@ -1,13 +1,12 @@
-#include <Arduino.h>
 #include "hal.h"
-#include "oled.h"
-#include "mynetwork.h"
 #include "console.h"         // for init() of consoleDriver
 #include "console_handler.h" // for loop() console commands
-#include "httpserver.h"
-#include "system.h" // for loop() statistics
+#include "system.h"          // for loop() statistics
+#include "oled.h"
 #include "dotmatrix.h"
 #include "neopixel_ring.h"
+#include "mynetwork.h"
+#include "httpserver.h"
 
 #define ENABLE_DOTMATRIX 1 //@@@TODO: remove, only to test Neopixel ring #2
 
@@ -43,40 +42,29 @@ void setup() {
 void loop() {
     static int loopCounter = 0;
     static time_t previousTime = 0;
-    static unsigned long previousMillis = 0;
 
     const unsigned long currentMillis = millis();
-    time_t timeNow;
-
-    //--------------------------------------------------
-    // Determine maximum time between loop calls
-    //--------------------------------------------------
-    if (previousMillis != 0) {
-        unsigned int deltaMillis = currentMillis - previousMillis;
-        if (deltaMillis > maxLoopIntervalMillis) {
-            maxLoopIntervalMillis = deltaMillis;
-        }
-    }
-    previousMillis = currentMillis;
-
-    //--------------------------------------------------
-    // Handle console input
-    //--------------------------------------------------
-    consoleInputHandler(currentMillis);
+    mySystem.determineMaxLoopInterval(currentMillis);
 
     //--------------------------------------------------
     // Every new microprocessor second
     //--------------------------------------------------
+    time_t timeNow;
     time(&timeNow);
     if (timeNow != previousTime) {
         hal.toggleStatusLed(); // LED=Blinking: loop() is running
 
         if (previousTime) {
-            loopsPerSecond = loopCounter; // execution speed, in loops per second
+            mySystem.loopsPerSecond = loopCounter; // execution speed, in loops per second
         }
         previousTime = timeNow;
         loopCounter = 0;
     }
 
     loopCounter++;
+
+    //--------------------------------------------------
+    // Handle console input
+    //--------------------------------------------------
+    loopConsoleHandler(currentMillis);
 }

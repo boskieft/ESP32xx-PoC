@@ -6,7 +6,9 @@
     Released under the MIT License, see the LICENSE file for details.
 ***********************************************************************************************************************
 */
-#include <Arduino.h>
+#include <ctype.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
 #include <stdarg.h>
 #include <stdio.h>
 
@@ -51,6 +53,9 @@ inline static int consoleFormattedWrite(const char *format, va_list args) {
 
 //---------------------------------------------------------
 //  Printf to the console
+//
+//  Note that the normal printf() also works independently,
+//  however, that may cause truncation or out-of-order output
 //---------------------------------------------------------
 void Console::logPrintf(const char *format, ...) {
     va_list args;
@@ -66,8 +71,8 @@ void Console::logPrintf(const char *format, ...) {
 //  Show the log level for the 'tag' module
 //---------------------------------------------------------
 void Console::showLogLevel(const char *tag) {
-    if (tag == NULL) {
-        ESP_LOGE(TAG, "ERROR: tag is NULL, cannot show log level");
+    if (tag == nullptr) {
+        ESP_LOGE(TAG, "ERROR: no tag, cannot show log level");
         return;
     }
     esp_log_level_t level = esp_log_level_get(tag);
@@ -90,23 +95,29 @@ void Console::showLogLevel(const char *tag) {
 //---------------------------------------------------------
 //  Set the log level for the 'tag' module
 //  using ESP_LOG_* numeric value
+//
+//  NOTE: pioarduino has default tag caching enabled
+//  (CONFIG_LOG_TAG_LEVEL_IMPL_CACHE_AND_LINKED_LIST)
+//  that is based on the TAG pointer i/o contents.
+//  As a result, changing log level on one module level
+//  may affect other modules unexpectedly.
 //---------------------------------------------------------
 void Console::setLogLevel(const char *tag, const esp_log_level_t level) { // ESP_LOG_* numeric value
-    if (tag == NULL) {
-        ESP_LOGE(TAG, "ERROR: tag is NULL, cannot set log level");
+    if (tag == nullptr) {
+        console.logPrintf("ERROR: No tag, cannot set log level\n");
         return;
     }
     if (isValidLogLevel(level)) {
         esp_log_level_t maxLevel = getMaxLogLevel();
         if (level > maxLevel) {
-            ESP_LOGW(TAG, "WARNING: Log level=%d(%c) for tag=`%s` is higher than limit=%d(%c) in platformio.ini",
-                     level, levelToChar(level),
-                     tag,
-                     maxLevel, levelToChar(maxLevel));
+            console.logPrintf("WARNING: Log level=%d(%c) for tag=`%s` is higher than limit=%d(%c) in platformio.ini\n",
+                              level, levelToChar(level),
+                              tag,
+                              maxLevel, levelToChar(maxLevel));
         }
         esp_log_level_set(tag, level); // for this module
     } else {
-        ESP_LOGE(TAG, "ERROR: Invalid log level=%d for tag=`%s`, using DEBUG instead", level, tag);
+        console.logPrintf("ERROR: Invalid log level=%d for tag=`%s`, using DEBUG instead\n", level, tag);
         esp_log_level_set(tag, ESP_LOG_DEBUG); // for this module
     }
 }
@@ -116,8 +127,8 @@ void Console::setLogLevel(const char *tag, const esp_log_level_t level) { // ESP
 //  using single char representing ESP_LOG_* value
 //---------------------------------------------------------
 void Console::setLogLevel(const char *tag, const char level) { // single char representing ESP_LOG_* value, e.g. 'E' for ESP_LOG_ERROR
-    if (tag == NULL) {
-        ESP_LOGE(TAG, "ERROR: tag is NULL, cannot set log level");
+    if (tag == nullptr) {
+        console.logPrintf("ERROR: No tag, cannot set log level\n");
         return;
     }
     for (int i = 0; i < strlen(logLevelChars); i++) {
@@ -126,7 +137,7 @@ void Console::setLogLevel(const char *tag, const char level) { // single char re
             return;
         }
     }
-    ESP_LOGE(TAG, "ERROR: Invalid log level=`%c` for tag=`%s`, using DEBUG instead", level, tag);
+    console.logPrintf("ERROR: Invalid log level=`%c` for tag=`%s`, using DEBUG instead\n", level, tag);
     esp_log_level_set(tag, ESP_LOG_DEBUG); // for the named module
 }
 
@@ -139,7 +150,9 @@ void Console::setLogLevel(const char *tag, const char level) { // single char re
 void Console::start(esp_log_level_t defaultLevel) {
     esp_log_level_set("*", ESP_LOG_DEBUG); // start with DEBUG, set to defaultLevel later
     consoleDriver.init();
-    delay(5000); // wait for monitor to open
+
+    // Wait for monitor to open, and allow time to overwrite (reflash) a program that crashes immediately
+    vTaskDelay(pdMS_TO_TICKS(5000));
 
     // Replace default ESP_LOG sink to prevent blocking when consoleDriver transport is disconnected/full
     esp_log_set_vprintf(consoleFormattedWrite);
@@ -148,8 +161,8 @@ void Console::start(esp_log_level_t defaultLevel) {
     logPrintf("Started ESP-IDF logger version=%d\n", CONFIG_LOG_VERSION);
     esp_log_level_t maxLevel = console.getMaxLogLevel();
     logPrintf("Configured maximum log level=%d(%c)\n", maxLevel, console.levelToChar(maxLevel));
-    logResetReason();
-    showMemoryInfo();
+    mySystem.showResetReason();
+    mySystem.showMemoryInfo();
 
     logPrintf("Setting default: "); // no "\n" here, so log line about setting the level continues on the same line
     setLogLevel("*", defaultLevel); // set default log level for all modules
@@ -161,16 +174,17 @@ void Console::start(esp_log_level_t defaultLevel) {
 //=============================================================================
 class ConsoleConsole : public ConsoleCommand {
   public:
-    ConsoleConsole() : ConsoleCommand("log") {} // constructor to set keyword
+    ConsoleConsole() : ConsoleCommand("console") {} // constructor to set keyword
 
     void usage(void) const {
-        console.logPrintf("---Usage---");
-        console.logPrintf("%s \t\t\tShow info", getKeyword());
-        console.logPrintf("%s <TAG> <n|e|w|i|d|v>\tSet log level for <TAG> module", getKeyword());
+        console.logPrintf("---Usage---\n");
+        console.logPrintf("%s \t\t\tShow diagnostics\n", getKeyword());
+        console.logPrintf("%s log \t\t\tShow current log level\n", getKeyword());
+        console.logPrintf("%s log <n|e|w|i|d|v>\tSet log level\n", getKeyword());
     }
 
     virtual void doCommand(uint8_t argc, char *argv[]) const {
-        console.logPrintf(""); // always start on new line
+        console.logPrintf("\n"); // always start on new line
         if (argc == 1) {
             // Log the diagnostics of the driver, the Console itself does not have any
             consoleDriver.logDiagnostics();
@@ -178,10 +192,23 @@ class ConsoleConsole : public ConsoleCommand {
             // Other commands
             if ((argc == 2) && (strcmp(argv[1], "?") == 0)) {
                 usage();
-            } else if (argc == 3) {
-                console.setLogLevel(argv[1], toupper(argv[2][0]));
+            } else if ((argc >= 2) && strcmp(argv[1], "log") == 0) {
+                // Logging
+                if ((argc == 2) || ((argc == 3) && (strcmp(argv[2], "?") == 0))) {
+                    console.showLogLevel("*");
+                    return;
+                } else if (argc == 3) {
+                    // Set log level for all modules
+                    // Cannot do for individual modules because of caching:
+                    // pioarduino uses CONFIG_LOG_TAG_LEVEL_IMPL_CACHE_AND_LINKED_LIST
+                    if (isdigit(argv[2][0])) {
+                        console.setLogLevel("*", (esp_log_level_t)atoi(argv[2]));
+                    } else {
+                        console.setLogLevel("*", toupper(argv[2][0]));
+                    }
+                }
             } else {
-                console.logPrintf("ERROR: Invalid argument, use `%s ?` for usage", argv[0]);
+                console.logPrintf("ERROR: Invalid argument, use `%s ?` for usage\n", argv[0]);
             }
         }
     }

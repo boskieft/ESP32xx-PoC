@@ -1,5 +1,6 @@
 #pragma once
 #include <Arduino.h>
+#include "esp_chip_info.h"
 
 class Hal {
   private:
@@ -15,10 +16,12 @@ class Hal {
     bool neopixel_enable_activeLevel = HIGH;       // output level to activate (switch On) the NeoPixel output, HIGH for 74HCT126
     gpio_num_t neopixel_data_gpio = GPIO_NUM_NC;   // NeoPixel data output
 
+#if (1)
+    // @@@TODO: remove here and in setGpioPins(), because we are using #define instead
     gpio_num_t spi_SCK_gpio = GPIO_NUM_NC;  // SPI clock output
     gpio_num_t spi_MOSI_gpio = GPIO_NUM_NC; // SPI MOSI output
     gpio_num_t spi_CS_gpio = GPIO_NUM_NC;   // SPI Chip Select output
-
+#endif
     gpio_num_t i2c_SCL_gpio = GPIO_NUM_NC; // I2C SCL output
     gpio_num_t i2c_SDA_gpio = GPIO_NUM_NC; // I2C SDA output
 
@@ -50,29 +53,6 @@ class Hal {
                 pinMode(neopixel_enable_gpio, OUTPUT);
                 setNeoPixelEnable(false); // default to disabled
             }
-#if (0 == 1)
-            //@@@TODO: keep signal generator, or move to Neopixel only?
-            if (neopixel_data_gpio != GPIO_NUM_NC) {
-                pinMode(neopixel_data_gpio, OUTPUT);
-                digitalWrite(neopixel_data_gpio, LOW); // default to LOW
-            }
-#endif
-
-#if (0) ///////////////////
-        // SPI
-            if (spi_SCK_gpio != GPIO_NUM_NC) {
-                pinMode(spi_SCK_gpio, OUTPUT);
-                digitalWrite(spi_SCK_gpio, LOW); // default to LOW
-            }
-            if (spi_MOSI_gpio != GPIO_NUM_NC) {
-                pinMode(spi_MOSI_gpio, OUTPUT);
-                digitalWrite(spi_MOSI_gpio, LOW); // default to LOW
-            }
-            if (spi_CS_gpio != GPIO_NUM_NC) {
-                pinMode(spi_CS_gpio, OUTPUT);
-                digitalWrite(spi_CS_gpio, HIGH); // on SPI, CS is always active LOW, so default is HIGH
-            }
-#endif
         }
     }
 
@@ -113,7 +93,7 @@ class Hal {
             // https://github.com/espressif/arduino-esp32/issues/11324
             //
             // For consistency, do the same for the other ESP32xx chips
-            // This also solves the issue with the 13-bit ADC on ESP32-S2 and ESP32-S3
+            // This also solves the issue with the 13-bit ADC on ESP32-S3 (and ESP32-S2)
             return (analogReadMilliVolts(analogInput_gpio)); // 0...(approx) 3300 mV
         } else {
             return (0); // not configured, always 0
@@ -133,7 +113,8 @@ class Hal {
     gpio_num_t get_i2c_SDA_gpio() { return i2c_SDA_gpio; }
 
 #if (0)
-    // Getters for SPI pin numbers, to allow init outside this HAL  @@@TODO: remove, using #define instead
+    // Getters for SPI pin numbers, to allow init outside this HAL
+    // @@@TODO: remove here and in setGpioPins(), because we are using #define instead
     gpio_num_t get_spi_CS_pin() { return spi_CS_gpio; }
 
     gpio_num_t get_spi_SCK_pin() { return spi_SCK_gpio; }
@@ -146,3 +127,7 @@ class Hal {
 };
 
 extern Hal hal; // global instance of HAL, to be used in other modules
+
+// Function prototypes
+extern const char *getChipModelName(esp_chip_model_t model);
+extern esp_chip_model_t getChipModel(esp_chip_info_t chip_info);

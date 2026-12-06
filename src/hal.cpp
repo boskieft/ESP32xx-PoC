@@ -2,6 +2,49 @@
 #define TAG "HAL"
 Hal hal; // instance of the HAL
 
+//--------------------------------------------------
+//  Get the human-readable chip model string.
+//  Simplified version of Arduino ESP.getChipModel()
+//--------------------------------------------------
+const char *getChipModelName(esp_chip_model_t model) {
+    switch (model) {
+    case CHIP_ESP32:
+        return "ESP32";
+    case CHIP_ESP32S3:
+        return "ESP32-S3";
+    case CHIP_ESP32C3:
+        return "ESP32-C3";
+    case CHIP_ESP32C2:
+        return "ESP32-C2";
+    case CHIP_ESP32C6:
+        return "ESP32-C6";
+    case CHIP_ESP32H2:
+        return "ESP32-H2";
+    case CHIP_ESP32P4:
+        return "ESP32-P4";
+    case CHIP_ESP32C5:
+        return "ESP32-C5";
+    case CHIP_ESP32C61:
+        return "ESP32-C61";
+    case CHIP_ESP32H21:
+        return "ESP32-H21";
+    default:
+        return "=UNKNOWN=";
+    }
+}
+
+//--------------------------------------------------
+//  Get the ESP32xx chip model
+//--------------------------------------------------
+esp_chip_model_t getChipModel(esp_chip_info_t chip_info) {
+    esp_chip_model_t model = chip_info.model;
+#if CONFIG_IDF_TARGET_ESP32
+    // For some reason not set by esp_chip_info()
+    model = CHIP_ESP32;
+#endif
+    return (model);
+}
+
 /*
 ---------------------------------------------------------------------------------------------------
     Set the GPIO pins, based on the used ESP32xx chip
@@ -16,10 +59,14 @@ Hal hal; // instance of the HAL
 */
 bool Hal::setGpioPins(void) {
     bool rv = true;
-    const char *esp32Model = ESP.getChipModel();
-    ESP_LOGI(TAG, "Set GPIO pins for ESP32xx model=`%s`", esp32Model);
+    esp_chip_info_t chip_info;
+    esp_chip_info(&chip_info);
+    esp_chip_model_t model = getChipModel(chip_info);
 
-    if (strcmp(esp32Model, "ESP32-D0WD-V3") == 0) {
+    ESP_LOGI(TAG, "Set GPIO pins for ESP32xx model=`%s`", getChipModelName(model));
+
+    switch (model) {
+    case CHIP_ESP32:
         //-----------------------------------------------------------
         // "ESP32 D1 Mini" breakout board
         //
@@ -37,21 +84,9 @@ bool Hal::setGpioPins(void) {
         analogInput_gpio = (gpio_num_t)36; // ADC1_CH0
         i2c_SCL_gpio = (gpio_num_t)22;
         i2c_SDA_gpio = (gpio_num_t)21;
-    } else if (strcmp(esp32Model, "ESP32-S2") == 0) {
-        //-----------------------------------------------------------
-        // @@@TODO: Wemos ESP32-S2 D1 Mini breakout board
-        //-----------------------------------------------------------
-        button_gpio = (gpio_num_t)-1;
-        statusLed_gpio = (gpio_num_t)15;
-        neopixel_enable_gpio = (gpio_num_t)-1;
-        neopixel_data_gpio = (gpio_num_t)-1;
-        spi_SCK_gpio = (gpio_num_t)-1;
-        spi_MOSI_gpio = (gpio_num_t)-1;
-        spi_CS_gpio = (gpio_num_t)-1;
-        analogInput_gpio = (gpio_num_t)-1;
-        i2c_SCL_gpio = (gpio_num_t)-1;
-        i2c_SDA_gpio = (gpio_num_t)-1;
-    } else if (strcmp(esp32Model, "ESP32-S3") == 0) {
+        break;
+
+    case CHIP_ESP32S3:
         //-----------------------------------------------------------
         // "Lilygo T7 S3", breakout board
         //
@@ -69,7 +104,9 @@ bool Hal::setGpioPins(void) {
         analogInput_gpio = (gpio_num_t)15; // ADC2_CH4
         i2c_SCL_gpio = (gpio_num_t)14;
         i2c_SDA_gpio = (gpio_num_t)13;
-    } else if (strcmp(esp32Model, "ESP32-C3") == 0) {
+        break;
+
+    case CHIP_ESP32C3:
         //-----------------------------------------------------------
         // "ESP32-C3 Mini Pro" breakout board
         //
@@ -87,7 +124,9 @@ bool Hal::setGpioPins(void) {
         analogInput_gpio = (gpio_num_t)0; // ADC1_CH0
         i2c_SCL_gpio = (gpio_num_t)6;
         i2c_SDA_gpio = (gpio_num_t)7;
-    } else if (strcmp(esp32Model, "ESP32-C6") == 0) {
+        break;
+
+    case CHIP_ESP32C6:
         //-----------------------------------------------------------
         // "Seeed ESP32-C6" breakout board
         //
@@ -105,10 +144,13 @@ bool Hal::setGpioPins(void) {
         analogInput_gpio = (gpio_num_t)0; // ADC1_CH0
         i2c_SCL_gpio = (gpio_num_t)23;
         i2c_SDA_gpio = (gpio_num_t)22;
-    } else {
+        break;
+
+    default:
         // Unknown breakout board, no GPIO pins
-        ESP_LOGE(TAG, "Unknown ESP32 model=`%s`", esp32Model);
+        ESP_LOGE(TAG, "Unknown ESP32 model=%d", model);
         rv = false;
+        break;
     }
     return rv;
 }

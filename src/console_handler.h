@@ -7,4 +7,4 @@
     Released under the MIT License, see the LICENSE file for details.
 ***********************************************************************************************************************
 */
-void consoleInputHandler(unsigned long currentMillis);
+void loopConsoleHandler(unsigned long currentMillis);

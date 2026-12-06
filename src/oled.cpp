@@ -1,5 +1,5 @@
-#include "oled.h"
 #include "hal.h"
+#include "oled.h"
 
 #define U8LOG_WIDTH 16
 #define U8LOG_HEIGHT 8
