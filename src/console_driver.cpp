@@ -140,9 +140,9 @@ void ConsoleDriver::init(void) {
 char ConsoleDriver::readChar(void) {
     char c = 0x00;
 #if defined(CONDRV_BACKEND_USB_SERIAL_JTAG)
-    usb_serial_jtag_read_bytes(&c, 1, 0);
+    (void)usb_serial_jtag_read_bytes(&c, 1, 0);
 #else
-    uart_read_bytes(CONDRV_UART_NUM, &c, 1, 0);
+    (void)uart_read_bytes(CONDRV_UART_NUM, &c, 1, 0);
 #endif
     return (c);
 }
@@ -184,9 +184,9 @@ void ConsoleDriver::writeBuffer(const char *buffer, size_t length) {
         }
         // Wait at most the time required to transmit one entire buffer, then try the rest
 #if defined(CONDRV_BACKEND_USB_SERIAL_JTAG)
-        usb_serial_jtag_wait_tx_done(CONDRV_USB_TX_BUFFER_TICKS);
+        (void)usb_serial_jtag_wait_tx_done(CONDRV_USB_TX_BUFFER_TICKS);
 #else
-        uart_wait_tx_done(CONDRV_UART_NUM, CONDRV_UART_TX_BUFFER_TICKS);
+        (void)uart_wait_tx_done(CONDRV_UART_NUM, CONDRV_UART_TX_BUFFER_TICKS);
 #endif
     }
 }
@@ -196,8 +196,9 @@ void ConsoleDriver::writeBuffer(const char *buffer, size_t length) {
 //=========================================================
 void ConsoleDriver::flush(void) {
 #if defined(CONDRV_BACKEND_USB_SERIAL_JTAG)
-    //@@@Copilot: usb_serial_jtag driver has no explicit flush API in this SDK path
+    // USB Serial JTAG driver has no explicit flush API in this SDK path
 #else
+    // UART
     (void)uart_wait_tx_done(CONDRV_UART_NUM, CONDRV_UART_TX_BUFFER_TICKS);
     uart_flush_input(CONDRV_UART_NUM);
 #endif
@@ -207,5 +208,9 @@ void ConsoleDriver::flush(void) {
 //  Log consoleDriver diagnostics
 //=========================================================
 void ConsoleDriver::logDiagnostics(void) {
-    ESP_LOGI(TAG, "Console TX Failures: %d, Max Retries: %d", txFailures, txMaxRetries);
+    if (txFailures) {
+        console.logPrintf("TX failures=%u\n", txFailures);
+    } else {
+        console.logPrintf("TX retries=%u\n", txMaxRetries);
+    }
 }

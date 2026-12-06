@@ -11,8 +11,8 @@
 
 class ConsoleDriver {
   private:
-    int txFailures = 0;
-    int txMaxRetries = 0;
+    unsigned int txFailures = 0;
+    unsigned int txMaxRetries = 0;
     bool isInstalled = false;
 
   public:

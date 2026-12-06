@@ -3,3 +3,5 @@
 .vscode/
 managed_components/
 .gitignore.optional
+sdkconfig.*
+CMakeLists.txt
