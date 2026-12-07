@@ -1,7 +1,15 @@
+/*
+***********************************************************************************************************************
+    HTTP Server
+
+    Simple HTTP server for serving static HTML content
+
+    Copyright (c) 2026 Erik Boskieft. All rights reserved.
+    Released under the MIT License, see the LICENSE file for details.
+***********************************************************************************************************************
+*/
 #include <WiFi.h>
 #include <ESPAsyncWebServer.h>
-
-#include "console.h"
 
 static const char *TAG = "HTTP";
 

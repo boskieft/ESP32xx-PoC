@@ -1,4 +1,14 @@
 #pragma once
+/*
+***********************************************************************************************************************
+    Dotmatrix
+
+    Driver for display of 8x8 dotmatrix modules
+
+    Copyright (c) 2026 Erik Boskieft. All rights reserved.
+    Released under the MIT License, see the LICENSE file for details.
+***********************************************************************************************************************
+*/
 #include <MD_MAX72xx.h> // https://github.com/MajicDesigns/MD_MAX72XX
 #include <MD_Parola.h>  // https://github.com/MajicDesigns/MD_Parola
 #define DOTMATRIX_H     // indicate compiler that the Dotmatrix display is available

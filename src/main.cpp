@@ -1,7 +1,18 @@
+/*
+***********************************************************************************************************************
+    Main
+
+    Program entry point for the ESP32xx Proof-of-Concept (PoC)
+
+    Copyright (c) 2026 Erik Boskieft. All rights reserved.
+    Released under the MIT License, see the LICENSE file for details.
+***********************************************************************************************************************
+*/
 #include "hal.h"
-#include "console.h"         // for init() of consoleDriver
-#include "console_handler.h" // for loop() console commands
-#include "system.h"          // for loop() statistics
+#include "console_driver.h" // for init() of consoleDriver (also used by logger)
+#include "console.h"        // for loop() console commands
+#include "logger.h"
+#include "system.h" // for loop() statistics
 #include "oled.h"
 #include "dotmatrix.h"
 #include "neopixel_ring.h"
@@ -13,7 +24,12 @@
 static const char *TAG = "MAIN";
 
 void setup() {
-    console.start(ESP_LOG_DEBUG); // start the console with default log level
+    consoleDriver.init();            // start the console driver
+    vTaskDelay(pdMS_TO_TICKS(5000)); // wait for monitor to open, and allow time to overwrite (reflash) a program that crashes immediately
+    logger.start(ESP_LOG_DEBUG);     // start the console with default log level
+
+    mySystem.showResetReason();
+    mySystem.showMemoryInfo();
 
     hal.begin(/*isRoundDisplay=*/false); // initialize the GPIO pins, based on the used ESP32xx model
     hal.setStatusLed(true);              // LED=On: setup() is running
@@ -33,10 +49,10 @@ void setup() {
     startNeopixelRing(); // initialize the Neopixel ring, if present
     enableLoopWDT();     // enable the Watchdog for this task
 
-    ESP_LOGI(TAG, "Setup complete");
-    console.logPrintf("Starting console (`?` for menu)\n");
-
     hal.setStatusLed(false); // LED=Off: setup() is complete
+
+    ESP_LOGI(TAG, "Setup complete");
+    LOG("Starting console (`?` for menu)\n\n");
 }
 
 void loop() {

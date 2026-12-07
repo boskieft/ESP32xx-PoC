@@ -16,7 +16,7 @@
 #include <sdkconfig.h>
 #include <freertos/FreeRTOS.h>
 
-#include "console.h"
+#include "logger.h"
 #include "console_driver.h"
 
 static const char *TAG = "CONDRV";
@@ -29,9 +29,10 @@ ConsoleDriver consoleDriver;
 static const int CONDRV_TX_BUFFER_SIZE = 256; // smaller will cause transmission failures due to overflow at intense logging
 static const int CONDRV_RX_BUFFER_SIZE = 256; // don't need it this big here, but 128 causes runtime error: uart_driver_install(1942): uart rx buffer length error
 
-// Time [RTOS ticks] to transmit the entire TX buffer
+// UART speed
 static const int CONDRV_UART_TX_BPS = 115200; // 115.2 kbps
 
+// Time [RTOS ticks] to transmit the entire TX buffer
 static const TickType_t CONDRV_UART_TX_BUFFER_TICKS = 1 + pdMS_TO_TICKS((1000 * (CONDRV_TX_BUFFER_SIZE * (8 + 2))) / CONDRV_UART_TX_BPS); // 115.2 kbps
 static const TickType_t CONDRV_USB_TX_BUFFER_TICKS = 1 + pdMS_TO_TICKS((1000 * (CONDRV_TX_BUFFER_SIZE * 8)) / 1000000);                   // assuming 1 Mbps
 
@@ -208,9 +209,15 @@ void ConsoleDriver::flush(void) {
 //  Log consoleDriver diagnostics
 //=========================================================
 void ConsoleDriver::logDiagnostics(void) {
+    LOG("Console connection=");
+#if defined(CONDRV_BACKEND_USB_SERIAL_JTAG)
+    LOG("USB-JTAG\n");
+#else
+    LOG("UART\n");
+#endif
     if (txFailures) {
-        console.logPrintf("TX failures=%u\n", txFailures);
+        LOG("Console TX failures=%u\n", txFailures);
     } else {
-        console.logPrintf("TX retries=%u\n", txMaxRetries);
+        LOG("Console TX retries=%u\n", txMaxRetries);
     }
 }

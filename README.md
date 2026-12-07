@@ -1,20 +1,18 @@
 # ESP32xx Connected PoC
 
-Simple Proof of Concept (PoC) application with web interface and basic console commands.
+Proof of Concept (PoC) application with web interface and basic console commands.
 Intended to be used as start for making something usefull, and to test new features like a DotMatrix display.
 
 What's in:
 
 - **Logger**, based on ESP-IDF (not Arduino):
-  - LOGx macros, eg LOGI("Starting up")
-  - SET_LOG_LEVEL(level) macro, to set the level for this module (TAG)
-  - SHOW_LOG_LEVEL macro,  to see which level is currently active in the module
-- **Console**, with single char commands, eg:
-  - [ ? ] = show menu
-  - [ ! ] = crash (and restart again)
-  - [ d ] = disconnect WiFi (and reconnect again)
-  - [ s ] = system info
-  - [ 0 ]...[ 6 ] = set log level for console only (to test the log mechanism)
+  - Standard ESP_LOGx() macros, eg ESP_LOGE("Error code=%d", code);
+  - Functions to set and display current log level
+  - LOG() macro to log plain text, eg LOG("Hello world, answer=%d\n", 42);
+- **Console**, with command line parser, eg:
+  - "?" = list commands
+  - "log i" = set log level to Info
+  - "system restart 3000" = restart the system in 3 sec
 - **WiFi Manager**:
   - Connect to your local WiFi using a captive portal to set SSID and password
   - Also set **hostname** on that captive portal, and save it as Preference in NVS
@@ -34,7 +32,6 @@ Below the measured values with Console commands directly after reboot, with bare
 | ESP32 (D1 mini)          | 226960    | 110580             | 38200     |
 | ESP32-C3 (Mini Pro)      | 195920    | 114676             | 61900     |
 | ESP32-C6 (Seeed)         | 314428    | 294900             | 56300     |
-| ESP32-S2 (Wemos S2 Mini) | -         | -                  | -         |
 | ESP32-S3 (Lilygo T7)     | 258796    | 217076             | 54400     |
 
 > It's unclear why the "Largest free block" of ESP32 and ESP32-C3 is relatively small.  

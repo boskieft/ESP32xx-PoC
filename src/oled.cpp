@@ -1,3 +1,13 @@
+/*
+***********************************************************************************************************************
+    OLED Display
+
+    Driver for 128x64 OLED display via I2C
+
+    Copyright (c) 2026 Erik Boskieft. All rights reserved.
+    Released under the MIT License, see the LICENSE file for details.
+***********************************************************************************************************************
+*/
 #include "hal.h"
 #include "oled.h"
 

@@ -1,4 +1,13 @@
 #pragma once
+/*
+***********************************************************************************************************************
+    System
+
+    Copyright (c) 2026 Erik Boskieft. All rights reserved.
+    Released under the MIT License, see the LICENSE file for details.
+***********************************************************************************************************************
+*/
+#include <esp_timer.h> // for esp_timer functions
 
 //--------------------------------------------------
 //  System info and operations

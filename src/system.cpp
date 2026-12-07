@@ -1,8 +1,15 @@
+/*
+***********************************************************************************************************************
+    System
+
+    Copyright (c) 2026 Erik Boskieft. All rights reserved.
+    Released under the MIT License, see the LICENSE file for details.
+***********************************************************************************************************************
+*/
 #include <cstdio>              // for sscanf
 #include <ctime>               // for time functions (timespec, tm, clock_gettime, etc.)
 #include <cerrno>              // for errno
 #include <esp_system.h>        // for esp_restart, esp_reset_reason, etc.
-#include <esp_timer.h>         // for esp_timer functions
 #include <freertos/FreeRTOS.h> // for uxTaskGetNumberOfTasks
 #include <esp_heap_caps.h>     // for heap_caps_* functions
 #include "esp_chip_info.h"
@@ -10,6 +17,7 @@
 #include "hal.h" // for getChipModel and getChipModelName
 #include "system.h"
 #include "console.h"
+#include "logger.h"
 
 #define TAG "SYS_"
 
@@ -24,7 +32,7 @@ void MySystem::_restartNow(void *arg) {
         wifiForgetSSID();
     }
 #endif
-    console.logPrintf("Restarting now\n");
+    LOG("Restarting now\n");
     esp_restart();
     // Should not get here
     for (;;) {
@@ -36,7 +44,7 @@ void MySystem::restartRequest(
     uint32_t delayMillis, // delay [ms] until restart
     bool forgetWifi) {    // whether to forget the WiFi (SSID, password) settings just before restarting
 
-    console.logPrintf("Restart after delayMillis=%d\n", delayMillis);
+    LOG("Restart after delayMillis=%d\n", delayMillis);
     _forgetWifiRequest = forgetWifi;
 
     // Start timer to perform the delayed restart
@@ -73,62 +81,62 @@ void MySystem::determineMaxLoopInterval(unsigned long currentMillis) {
 //--------------------------------------------------
 void MySystem::showResetReason(void) {
     auto reason = esp_reset_reason();
-    console.logPrintf("Reset reason=%d: ", (int)reason);
+    LOG("Reset reason=%d: ", (int)reason);
     switch (reason) {
     case ESP_RST_POWERON:
-        console.logPrintf("Power On\n");
+        LOG("Power On\n");
         break;
     case ESP_RST_EXT:
-        console.logPrintf("External reset\n");
+        LOG("External reset\n");
         break;
     case ESP_RST_SW:
-        console.logPrintf("Software reset\n");
+        LOG("Software reset\n");
         break;
     case ESP_RST_PANIC:
-        console.logPrintf("Panic or Exception\n");
+        LOG("Panic or Exception\n");
         break;
     case ESP_RST_INT_WDT:
-        console.logPrintf("Interrupt watchdog\n");
+        LOG("Interrupt watchdog\n");
         break;
     case ESP_RST_TASK_WDT:
-        console.logPrintf("Task watchdog\n");
+        LOG("Task watchdog\n");
         break;
     case ESP_RST_WDT:
-        console.logPrintf("Other watchdog\n");
+        LOG("Other watchdog\n");
         break;
     case ESP_RST_DEEPSLEEP:
-        console.logPrintf("Wake-up\n");
+        LOG("Wake-up\n");
         break;
     case ESP_RST_BROWNOUT:
-        console.logPrintf("Brownout\n");
+        LOG("Brownout\n");
         break;
     case ESP_RST_SDIO:
-        console.logPrintf("SDIO\n");
+        LOG("SDIO\n");
         break;
     case ESP_RST_USB:
-        console.logPrintf("USB\n");
+        LOG("USB\n");
         break;
     case ESP_RST_JTAG:
-        console.logPrintf("JTAG\n");
+        LOG("JTAG\n");
         break;
     case ESP_RST_EFUSE:
-        console.logPrintf("eFuse error\n");
+        LOG("eFuse error\n");
         break;
     case ESP_RST_PWR_GLITCH:
-        console.logPrintf("Power glitch\n");
+        LOG("Power glitch\n");
         break;
     case ESP_RST_CPU_LOCKUP:
-        console.logPrintf("Double exception\n");
+        LOG("Double exception\n");
         break;
     default:
-        console.logPrintf("Unknown\n");
+        LOG("Unknown\n");
         break;
     }
 }
 
 void MySystem::showSpeed(void) {
-    console.logPrintf("Max loop interval=%u ms\n", maxLoopIntervalMillis);
-    console.logPrintf("Loops/sec=%u\n", loopsPerSecond);
+    LOG("Max loop interval=%u ms\n", maxLoopIntervalMillis);
+    LOG("Loops/sec=%u\n", loopsPerSecond);
 }
 
 //--------------------------------------------------
@@ -136,33 +144,33 @@ void MySystem::showSpeed(void) {
 //--------------------------------------------------
 void MySystem::showSystemInfo(void) {
     showResetReason();
-    console.logPrintf("ESP-IDF version=`%s`\n", esp_get_idf_version());
+    LOG("ESP-IDF version=`%s`\n", esp_get_idf_version());
 #ifdef ESP_ARDUINO_VERSION_STR
     //@@@TODO: remove once fully native ESP-IDF
-    console.logPrintf("Arduino version=`%s`\n", ESP_ARDUINO_VERSION_STR);
+    LOG("Arduino version=`%s`\n", ESP_ARDUINO_VERSION_STR);
 #else
-    console.logPrintf("Arduino version=?");
+    LOG("Arduino version=?");
 #endif
-    console.logPrintf("App build timestamp=`%s`\n", __DATE__ ", " __TIME__);
+    LOG("App build timestamp=`%s`\n", __DATE__ ", " __TIME__);
 
     // ESP32xx chip info
     esp_chip_info_t chip_info;
     esp_chip_info(&chip_info);
     esp_chip_model_t model = getChipModel(chip_info);
-    console.logPrintf("Chip model=`%s` v%u.%02u\n",
-                      getChipModelName(model),
-                      (unsigned)(chip_info.revision / 100), (unsigned)(chip_info.revision % 100));
-    console.logPrintf("Number of cores=%u\n", chip_info.cores);
+    LOG("Chip model=`%s` v%u.%02u\n",
+        getChipModelName(model),
+        (unsigned)(chip_info.revision / 100), (unsigned)(chip_info.revision % 100));
+    LOG("Number of cores=%u\n", chip_info.cores);
 
     // I2S has different hardware versions depending on the ESP32xx chip
 #if (SOC_I2S_HW_VERSION_1)
-    console.logPrintf("I2S hardware version=1\n");
+    LOG("I2S hardware version=1\n");
 #elif (SOC_I2S_HW_VERSION_2)
-    console.logPrintf("I2S hardware version=2\n");
+    LOG("I2S hardware version=2\n");
 #else
-    console.logPrintf("I2S hardware version=??\n");
+    LOG("I2S hardware version=??\n");
 #endif
-    console.logPrintf("RTOS tasks=%u\n", (unsigned)uxTaskGetNumberOfTasks());
+    LOG("RTOS tasks=%u\n", (unsigned)uxTaskGetNumberOfTasks());
     showSpeed();
 }
 
@@ -170,10 +178,10 @@ void MySystem::showSystemInfo(void) {
 //  Show (log) the memory info
 //--------------------------------------------------
 void MySystem::showMemoryInfo(void) {
-    console.logPrintf("Free heap=%" PRIu32 "\n", heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
-    console.logPrintf("Largest free block=%" PRIu32 "\n", heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
-    console.logPrintf("Min free heap=%" PRIu32 "\n", heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL));
-    console.logPrintf("Free PSRAM=%" PRIu32 "\n", heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
+    LOG("Free heap=%" PRIu32 "\n", heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
+    LOG("Largest free block=%" PRIu32 "\n", heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
+    LOG("Min free heap=%" PRIu32 "\n", heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL));
+    LOG("Free PSRAM=%" PRIu32 "\n", heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
 }
 
 //--------------------------------------------------
@@ -184,9 +192,9 @@ void MySystem::showSystemTime(void) {
     if (clock_gettime(CLOCK_REALTIME, &ts) == 0) {
         tm tmNow;
         localtime_r(&ts.tv_sec, &tmNow);
-        console.logPrintf("%02d-%02d-%d, %02d:%02d:%02d, DST=%s\n", tmNow.tm_mday, (tmNow.tm_mon + 1), (tmNow.tm_year + 1900), tmNow.tm_hour, tmNow.tm_min, tmNow.tm_sec, ((tmNow.tm_isdst == 0) ? "Winter" : ((tmNow.tm_isdst > 0) ? "Summer" : "?")));
+        LOG("%02d-%02d-%d, %02d:%02d:%02d, DST=%s\n", tmNow.tm_mday, (tmNow.tm_mon + 1), (tmNow.tm_year + 1900), tmNow.tm_hour, tmNow.tm_min, tmNow.tm_sec, ((tmNow.tm_isdst == 0) ? "Winter" : ((tmNow.tm_isdst > 0) ? "Summer" : "?")));
     } else {
-        console.logPrintf("ERROR in `%s`, errno=%d\n", __func__, errno);
+        LOG("ERROR in `%s`, errno=%d\n", __func__, errno);
     }
 }
 
@@ -197,7 +205,7 @@ void MySystem::setSystemTime(struct timespec *ts) {
     if (clock_settime(CLOCK_REALTIME, ts) == 0) {
         showSystemTime();
     } else {
-        console.logPrintf("ERROR in `%s`, errno=%d\n", __func__, errno);
+        LOG("ERROR in `%s`, errno=%d\n", __func__, errno);
     }
 }
 
@@ -207,7 +215,7 @@ void MySystem::setSystemTime(struct timespec *ts) {
 //--------------------------------------------------
 void MySystem::resetSystemTime(void) {
     struct timespec ts;
-    console.logPrintf("Reset the system time to beginning of epoch\n");
+    LOG("Reset the system time to beginning of epoch\n");
     ts.tv_sec = 0;
     ts.tv_nsec = 0;
     setSystemTime(&ts);
@@ -220,13 +228,13 @@ class SystemConsole : public ConsoleCommand {
   private:
     static void doCrash(void) {
         // In separate function for easy identification
-        console.logPrintf("Simulating system crash...\n");
+        LOG("Simulating system crash...\n");
         *((volatile uint32_t *)0) = 0; // dereference null pointer to cause crash
     }
 
     static void doEndlessLoop(void) {
         // Also in separate function, but Watchdog event cannot identify this
-        console.logPrintf("Entering endless loop (watchdog should reset the system)...\n");
+        LOG("Entering endless loop (watchdog should reset the system)...\n");
         for (;;) {
         }
     }
@@ -235,39 +243,39 @@ class SystemConsole : public ConsoleCommand {
     SystemConsole() : ConsoleCommand("system") {} // constructor to set keyword
 
     void usage(void) const {
-        console.logPrintf("---Usage---\n");
-        console.logPrintf("%s\t\t\tShow info\n", getKeyword());
-        console.logPrintf("%s mem\t\tMemory usage\n", getKeyword());
-        console.logPrintf("%s speed\t\tRunning speed\n", getKeyword());
-        console.logPrintf("%s restart [<ms>]\tRestart the system [after ms]\n", getKeyword());
-        console.logPrintf("%s crash\t\tSimulate system crash\n", getKeyword());
-        console.logPrintf("%s loop\t\tEnter endless loop (watchdog should reset the system)\n", getKeyword());
-        console.logPrintf("\n");
-        console.logPrintf("%s time <delta>\t\tAdjust system time by <delta> seconds\n", getKeyword());
-        console.logPrintf("%s time summer\t\tSet system time to 1 minute before DST start\n", getKeyword());
-        console.logPrintf("%s time winter\t\tSet system time to 1 minute before DST end\n", getKeyword());
+        LOG("---Usage---\n");
+        LOG("%s\t\t\tShow info\n", getKeyword());
+        LOG("%s mem\t\tMemory usage\n", getKeyword());
+        LOG("%s speed\t\tRunning speed\n", getKeyword());
+        LOG("%s restart [<ms>]\tRestart the system [after ms]\n", getKeyword());
+        LOG("%s crash\t\tSimulate system crash\n", getKeyword());
+        LOG("%s loop\t\tEnter endless loop (watchdog should reset the system)\n", getKeyword());
+        LOG("\n");
+        LOG("%s time <delta>\tAdjust system time by <delta> seconds\n", getKeyword());
+        LOG("%s time summer\tSet system time to 1 minute before DST start\n", getKeyword());
+        LOG("%s time winter\tSet system time to 1 minute before DST end\n", getKeyword());
     }
 
     virtual void doCommand(uint8_t argc, char *argv[]) const {
         if (argc == 1) {
-            console.logPrintf("---System---\n");
+            LOG("---System---\n");
             mySystem.showSystemInfo();
         } else {
             // Other commands, start on new line
-            console.logPrintf("\n");
+            LOG("\n");
 
             if (strcmp(argv[1], "?") == 0) {
                 usage();
             } else if (strcmp(argv[1], "mem") == 0) {
-                console.logPrintf("---Memory---\n");
+                LOG("---Memory---\n");
                 mySystem.showMemoryInfo();
             } else if (strcmp(argv[1], "speed") == 0) {
-                console.logPrintf("---Speed---\n");
+                LOG("---Speed---\n");
                 mySystem.showSpeed();
             } else if (strcmp(argv[1], "restart") == 0) {
-                int delayMillis = 0; // default no delay
+                unsigned int delayMillis = 0; // default no delay
                 if (argc == 3) {
-                    delayMillis = atoi(argv[2]); //@@@TODO: use sscanf, like for deltaSeconds below?
+                    sscanf(argv[2], "%u", &delayMillis); // ignore argument when scan fails
                 }
                 mySystem.restartRequest(delayMillis, /*forgetWifi=*/false);
             } else if (strcmp(argv[1], "crash") == 0) {
@@ -286,18 +294,18 @@ class SystemConsole : public ConsoleCommand {
                     if (sscanf(argv[2], "%d", &deltaSeconds) == 1) {
                         // system time <deltaSeconds>
                         struct timespec ts;
-                        console.logPrintf("\nChange system time with %d seconds\n", deltaSeconds);
+                        LOG("\nChange system time with %d seconds\n", deltaSeconds);
                         if (clock_gettime(CLOCK_REALTIME, &ts) == 0) {
                             ts.tv_sec += deltaSeconds;
                             mySystem.setSystemTime(&ts);
                         } else {
-                            console.logPrintf("ERROR clock_gettime(), errno=%d\n", errno);
+                            LOG("ERROR clock_gettime(), errno=%d\n", errno);
                         }
                     } else if (strcmp(argv[2], "summer") == 0) {
                         // system time summer
                         tm tmSummer;
                         struct timespec ts;
-                        console.logPrintf("\nSet system time to 1 minute before DST start\n");
+                        LOG("\nSet system time to 1 minute before DST start\n");
                         tmSummer.tm_mday = 29; // 29-mar-26
                         tmSummer.tm_mon = (3 - 1);
                         tmSummer.tm_year = (2026 - 1900);
@@ -313,8 +321,8 @@ class SystemConsole : public ConsoleCommand {
                         // system time winter
                         tm tmWinter;
                         struct timespec ts;
-                        console.logPrintf("\nSet system time to 1 minute before DST end\n");
-                        tmWinter.tm_mday = 25; // 26-oct-25
+                        LOG("\nSet system time to 1 minute before DST end\n");
+                        tmWinter.tm_mday = 25; // 25-oct-26
                         tmWinter.tm_mon = (10 - 1);
                         tmWinter.tm_year = (2026 - 1900);
                         tmWinter.tm_hour = 2;
@@ -326,14 +334,14 @@ class SystemConsole : public ConsoleCommand {
                         ts.tv_nsec = 0;
                         mySystem.setSystemTime(&ts);
                     } else {
-                        console.logPrintf("ERROR: Invalid time argument, use `%s ?` for usage\n", argv[0]);
+                        LOG("ERROR: Invalid time argument, use `%s ?` for usage\n", argv[0]);
                     }
 
                 } else {
                     mySystem.showSystemTime();
                 }
             } else {
-                console.logPrintf("ERROR: Invalid argument, use `%s ?` for usage\n", argv[0]);
+                LOG("ERROR: Invalid argument, use `%s ?` for usage\n", argv[0]);
             }
         }
     }

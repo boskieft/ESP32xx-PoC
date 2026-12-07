@@ -1,7 +1,15 @@
-#define TAG "DOTM"
-#include "console.h"
+/*
+***********************************************************************************************************************
+    Dotmatrix
+
+    Driver for display of 8x8 dotmatrix modules
+
+    Copyright (c) 2026 Erik Boskieft. All rights reserved.
+    Released under the MIT License, see the LICENSE file for details.
+***********************************************************************************************************************
+*/
 #include "dotmatrix.h"
-///////////#include "drivers/hal.h" // for DOTMATRIX_CS_PIN
+#define TAG "DOTM"
 
 #if (CONFIG_IDF_TARGET_ESP32)
 #define DOTMATRIX_MOSI_PIN GPIO_NUM_23

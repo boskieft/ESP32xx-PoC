@@ -1,8 +1,18 @@
+/*
+***********************************************************************************************************************
+    NeoPixel Ring
+
+    Animate rotating pixel on NeoPixel ring
+
+    Copyright (c) 2026 Erik Boskieft. All rights reserved.
+    Released under the MIT License, see the LICENSE file for details.
+***********************************************************************************************************************
+*/
 #include <esp_log.h>
 #include <driver/gpio.h>
 
 #include "hal.h"
-#include "console.h" // to set log levels
+#include "logger.h" // for ESP_LOGx macros
 #include "neopixel.h"
 #include "neopixel_ring.h"
 
@@ -95,9 +105,9 @@ bool startNeopixelRing2(void) {
 #endif
 
 bool startNeopixelRing(void) {
-    console.setLogLevel("NPIX", ESP_LOG_DEBUG);
-    console.setLogLevel("I2S_", ESP_LOG_DEBUG);
-    console.setLogLevel("RING", ESP_LOG_DEBUG);
+    logger.setLevel("NPIX", ESP_LOG_DEBUG);
+    logger.setLevel("I2S_", ESP_LOG_DEBUG);
+    logger.setLevel("RING", ESP_LOG_DEBUG);
 
     gpio_num_t dataPin = hal.get_neopixel_data_pin();
 

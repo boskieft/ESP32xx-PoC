@@ -1,3 +1,13 @@
+/*
+***********************************************************************************************************************
+    Hardware Abstraction Layer (HAL)
+
+    Hardware-specific GPIO pin assignments and basic initialization.
+
+    Copyright (c) 2026 Erik Boskieft. All rights reserved.
+    Released under the MIT License, see the LICENSE file for details.
+***********************************************************************************************************************
+*/
 #include "hal.h"
 #define TAG "HAL"
 Hal hal; // instance of the HAL

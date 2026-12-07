@@ -1,4 +1,14 @@
 #pragma once
+/*
+***********************************************************************************************************************
+    Hardware Abstraction Layer (HAL)
+
+    Hardware-specific GPIO pin assignments and basic initialization.
+
+    Copyright (c) 2026 Erik Boskieft. All rights reserved.
+    Released under the MIT License, see the LICENSE file for details.
+***********************************************************************************************************************
+*/
 #include <Arduino.h>
 #include "esp_chip_info.h"
 

@@ -1,3 +1,15 @@
+/*
+***********************************************************************************************************************
+    Mynetwork
+
+    Network management
+
+    Cannot be named `network` due to conflict with system headers
+
+    Copyright (c) 2026 Erik Boskieft. All rights reserved.
+    Released under the MIT License, see the LICENSE file for details.
+***********************************************************************************************************************
+*/
 #include <Arduino.h>
 #include <AsyncTCP.h>
 #include <WiFi.h>
@@ -5,7 +17,7 @@
 #include <Ticker.h>      // for reconnect timer
 #include <Preferences.h> // for hostname in NVS
 
-#include "console.h"
+#include "logger.h"
 #include "hal.h"
 
 #define TAG "NETW"
@@ -18,9 +30,9 @@ static char hostname[21] = "testname"; // default hostname of this system, can b
 
 #define CHANGE_HOSTNAME_ON_PORTAL 1 // uncomment to allow changing hostname on captive portal, and saving it to NVS
 #ifdef CHANGE_HOSTNAME_ON_PORTAL
-//--------------------------------------------------
+//=============================================================================
 //  Hostname to/from NVS
-//--------------------------------------------------
+//=============================================================================
 static const char *nvsNamespace = "mycfg";
 static const char *nvsHostnameKey = "hostname";
 
@@ -73,31 +85,31 @@ static void deleteHostnameFromNvs(void) {
 }
 #endif
 
-//--------------------------------------------------
+//=============================================================================
 //  Forget network settings
-//--------------------------------------------------
+//=============================================================================
 void forgetNetwork(void) {
-    console.logPrintf("Do forget the network settings\n");
+    LOG("Do forget the network settings\n");
     WiFi.disconnect(/*radio Off*/ false, /*erase AP info*/ true);
 #ifdef CHANGE_HOSTNAME_ON_PORTAL
     deleteHostnameFromNvs();
 #endif
 }
 
-//--------------------------------------------------
+//=============================================================================
 //  Show network info
-//--------------------------------------------------
+//=============================================================================
 void showNetworkInfo(void) {
-    console.logPrintf("---Network---\n");
-    console.logPrintf("Hostname=`%s`\n", WiFi.getHostname());
-    console.logPrintf("IP address=`%s`\n", WiFi.localIP().toString().c_str());
-    console.logPrintf("MAC address=`%s`\n", WiFi.macAddress().c_str());
-    console.logPrintf("WiFi signal (dBm)=%d\n", WiFi.RSSI());
+    LOG("---Network---\n");
+    LOG("Hostname=`%s`\n", WiFi.getHostname());
+    LOG("IP address=`%s`\n", WiFi.localIP().toString().c_str());
+    LOG("MAC address=`%s`\n", WiFi.macAddress().c_str());
+    LOG("WiFi signal (dBm)=%d\n", WiFi.RSSI());
 }
 
-//--------------------------------------------------
+//=============================================================================
 //  Automatic reconnect WiFi
-//--------------------------------------------------
+//=============================================================================
 #define WIFI_RECONNECT_WATCHDOG_SECONDS 10 // time (secs) before Watchdog will check whether WiFi is reconnected again, and retry if not
 static Ticker wifiReconnectWatchdogTimer;
 
@@ -115,9 +127,9 @@ static void wifiReconnectWatchdog(void) {
     }
 }
 
-//--------------------------------------------------
+//=============================================================================
 //  WiFi callbacks
-//--------------------------------------------------
+//=============================================================================
 static void wifi_config_mode_cb(WiFiManager *wm) {
     ESP_LOGI(TAG, "Entered WiFi config mode, captive portal on SSID=`%s`", wm->getConfigPortalSSID().c_str());
 }
@@ -141,9 +153,9 @@ static void wifi_disconnected_cb(WiFiEvent_t event, WiFiEventInfo_t info) {
     } // else: standard WiFi auto reconnect will a handle the reconnect, no need for watchdog
 }
 
-//--------------------------------------------------
+//=============================================================================
 //  Start WiFi
-//--------------------------------------------------
+//=============================================================================
 void startWifi(void) {
     WiFiManager wm; // local initialization, once its business is done, there is no need to keep it around
     ESP_LOGI(TAG, "Starting WiFi...");

@@ -1,220 +1,212 @@
 /*
 ***********************************************************************************************************************
-    ESP-IDF based logging to the console
+    Console
+
+    Handle commands from the console input
 
     Copyright (c) 2026 Erik Boskieft. All rights reserved.
     Released under the MIT License, see the LICENSE file for details.
 ***********************************************************************************************************************
 */
-#include <ctype.h>
 #include <freertos/FreeRTOS.h>
-#include <freertos/task.h>
-#include <stdarg.h>
-#include <stdio.h>
 
+#include "logger.h"
 #include "console.h"
 #include "console_driver.h"
-#include "system.h" // to show memory info ASAP at startup
+#include "console_single.h" //@@@TODO: remove once all single commands have been ported to standard commands
 
 #define TAG "CONSOL"
 
-Console console;
+static const int MAX_TOKENS = 11; // command itself + max 10 args
+static const int MAX_LINE_LEN = 50;
 
 //=============================================================================
-//  Console output functions
+//  Console commands
 //=============================================================================
-//---------------------------------------------------------
-//  Formatted write to the consoleDriver
-//---------------------------------------------------------
-void Console::formattedWrite(const char *format, va_list args) {
-    if (format == nullptr) {
-        return;
-    }
-
-    char buffer[384];
-    int len = vsnprintf(buffer, sizeof(buffer), format, args);
-    if (len <= 0) { // format error or empty output
-        return;
-    }
-
-    if (len >= sizeof(buffer)) { // buffer too small, output truncated
-        len = sizeof(buffer) - 1;
-    }
-    consoleDriver.writeBuffer(buffer, len);
-}
-
-//---------------------------------------------------------
-//  Static wrapper used by esp_log_set_vprintf()
-//---------------------------------------------------------
-inline static int consoleFormattedWrite(const char *format, va_list args) {
-    console.formattedWrite(format, args);
-    return (0); // esp_log_set_vprintf() expects an int return value
-}
-
-//---------------------------------------------------------
-//  Printf to the console
+//--------------------------------------------------
+//  Console commands in external files
 //
-//  Note that the normal printf() also works independently,
-//  however, that may cause truncation or out-of-order output
-//---------------------------------------------------------
-void Console::logPrintf(const char *format, ...) {
-    va_list args;
-    va_start(args, format);
-    console.formattedWrite(format, args);
-    va_end(args);
+//  Refer to stub when not implemented
+//  Using `extern "C"` to prevent C++ name mangling
+//--------------------------------------------------
+extern "C" ConsoleCommand *getStubConsole(void) {
+    return (nullptr);
 }
 
-//=============================================================================
-//  Log level functions
-//=============================================================================
-//---------------------------------------------------------
-//  Show the log level for the 'tag' module
-//---------------------------------------------------------
-void Console::showLogLevel(const char *tag) {
-    if (tag == nullptr) {
-        ESP_LOGE(TAG, "ERROR: no tag, cannot show log level");
-        return;
-    }
-    esp_log_level_t level = esp_log_level_get(tag);
+extern "C" ConsoleCommand *getLoggerConsole() __attribute__((weak, alias("getStubConsole")));
+extern "C" ConsoleCommand *getSystemConsole() __attribute__((weak, alias("getStubConsole")));
+extern "C" ConsoleCommand *getDebugVarConsole() __attribute__((weak, alias("getStubConsole")));
+extern "C" ConsoleCommand *getStatusLEDConsole() __attribute__((weak, alias("getStubConsole")));
+extern "C" ConsoleCommand *getStatusDisplayConsole() __attribute__((weak, alias("getStubConsole")));
+extern "C" ConsoleCommand *getWifiConsole() __attribute__((weak, alias("getStubConsole")));
+extern "C" ConsoleCommand *getNTPConsole() __attribute__((weak, alias("getStubConsole")));
+extern "C" ConsoleCommand *getFilesConsole() __attribute__((weak, alias("getStubConsole")));
 
-    if (isValidLogLevel(level)) {
-        console.logPrintf("Log level=%d(%c) for tag=`%s`\n", level, levelToChar(level), tag);
-    } else {
-        console.logPrintf("ERROR: Invalid log level=%d for tag=`%s`\n", level, tag);
-    }
-
-    console.logPrintf("------------------------------------\n");
-    ESP_LOGE(tag, "ERROR test message");
-    ESP_LOGW(tag, "WARNING test message");
-    ESP_LOGI(tag, "INFO test message");
-    ESP_LOGD(tag, "DEBUG test message");
-    ESP_LOGV(tag, "VERBOSE test message");
-    console.logPrintf("------------------------------------\n");
-}
-
-//---------------------------------------------------------
-//  Set the log level for the 'tag' module
-//  using ESP_LOG_* numeric value
+//--------------------------------------------------
+//  Standard console commands
 //
-//  NOTE: pioarduino has default tag caching enabled
-//  (CONFIG_LOG_TAG_LEVEL_IMPL_CACHE_AND_LINKED_LIST)
-//  that is based on the TAG pointer i/o contents.
-//  As a result, changing log level on one module level
-//  may affect other modules unexpectedly.
-//---------------------------------------------------------
-void Console::setLogLevel(const char *tag, const esp_log_level_t level) { // ESP_LOG_* numeric value
-    if (tag == nullptr) {
-        console.logPrintf("ERROR: No tag, cannot set log level\n");
-        return;
-    }
-    if (isValidLogLevel(level)) {
-        esp_log_level_t maxLevel = getMaxLogLevel();
-        if (level > maxLevel) {
-            console.logPrintf("WARNING: Log level=%d(%c) for tag=`%s` is higher than limit=%d(%c) in platformio.ini\n",
-                              level, levelToChar(level),
-                              tag,
-                              maxLevel, levelToChar(maxLevel));
-        }
-        esp_log_level_set(tag, level); // for this module
-    } else {
-        console.logPrintf("ERROR: Invalid log level=%d for tag=`%s`, using DEBUG instead\n", level, tag);
-        esp_log_level_set(tag, ESP_LOG_DEBUG); // for this module
-    }
-}
-
-//---------------------------------------------------------
-//  Set the log level for the 'tag' module
-//  using single char representing ESP_LOG_* value
-//---------------------------------------------------------
-void Console::setLogLevel(const char *tag, const char level) { // single char representing ESP_LOG_* value, e.g. 'E' for ESP_LOG_ERROR
-    if (tag == nullptr) {
-        console.logPrintf("ERROR: No tag, cannot set log level\n");
-        return;
-    }
-    for (int i = 0; i < strlen(logLevelChars); i++) {
-        if (logLevelChars[i] == level) {
-            setLogLevel(tag, (esp_log_level_t)i);
-            return;
-        }
-    }
-    console.logPrintf("ERROR: Invalid log level=`%c` for tag=`%s`, using DEBUG instead\n", level, tag);
-    esp_log_level_set(tag, ESP_LOG_DEBUG); // for the named module
-}
-
-//=============================================================================
-//  Start the console
-//
-//  Specify the default log level for all modules, e.g. ESP_LOG_DEBUG
-//  Can be overruled per module with setLogLevel(TAG, ...)
-//=============================================================================
-void Console::start(esp_log_level_t defaultLevel) {
-    esp_log_level_set("*", ESP_LOG_DEBUG); // start with DEBUG, set to defaultLevel later
-    consoleDriver.init();
-
-    // Wait for monitor to open, and allow time to overwrite (reflash) a program that crashes immediately
-    vTaskDelay(pdMS_TO_TICKS(5000));
-
-    // Replace default ESP_LOG sink to prevent blocking when consoleDriver transport is disconnected/full
-    esp_log_set_vprintf(consoleFormattedWrite);
-
-    logPrintf("\n\n####################################\n"); // to clearly see where new logging starts
-    logPrintf("Started ESP-IDF logger version=%d\n", CONFIG_LOG_VERSION);
-    esp_log_level_t maxLevel = console.getMaxLogLevel();
-    logPrintf("Configured maximum log level=%d(%c)\n", maxLevel, console.levelToChar(maxLevel));
-    mySystem.showResetReason();
-    mySystem.showMemoryInfo();
-
-    logPrintf("Setting default: "); // no "\n" here, so log line about setting the level continues on the same line
-    setLogLevel("*", defaultLevel); // set default log level for all modules
-    showLogLevel("*");              // show the default log level for all modules
-}
-
-//=============================================================================
-//  Console commands for console itself
-//=============================================================================
-class ConsoleConsole : public ConsoleCommand {
-  public:
-    ConsoleConsole() : ConsoleCommand("console") {} // constructor to set keyword
-
-    void usage(void) const {
-        console.logPrintf("---Usage---\n");
-        console.logPrintf("%s \t\t\tShow diagnostics\n", getKeyword());
-        console.logPrintf("%s log \t\t\tShow current log level\n", getKeyword());
-        console.logPrintf("%s log <n|e|w|i|d|v>\tSet log level\n", getKeyword());
-    }
-
-    virtual void doCommand(uint8_t argc, char *argv[]) const {
-        console.logPrintf("\n"); // always start on new line
-        if (argc == 1) {
-            // Log the diagnostics of the driver, the Console itself does not have any
-            consoleDriver.logDiagnostics();
-        } else {
-            // Other commands
-            if ((argc == 2) && (strcmp(argv[1], "?") == 0)) {
-                usage();
-            } else if ((argc >= 2) && strcmp(argv[1], "log") == 0) {
-                // Logging
-                if ((argc == 2) || ((argc == 3) && (strcmp(argv[2], "?") == 0))) {
-                    console.showLogLevel("*");
-                    return;
-                } else if (argc == 3) {
-                    // Set log level for all modules
-                    // Cannot do for individual modules because of caching:
-                    // pioarduino uses CONFIG_LOG_TAG_LEVEL_IMPL_CACHE_AND_LINKED_LIST
-                    if (isdigit(argv[2][0])) {
-                        console.setLogLevel("*", (esp_log_level_t)atoi(argv[2]));
-                    } else {
-                        console.setLogLevel("*", toupper(argv[2][0]));
-                    }
-                }
-            } else {
-                console.logPrintf("ERROR: Invalid argument, use `%s ?` for usage\n", argv[0]);
-            }
-        }
-    }
+//  Will be listed and processed in this order
+//--------------------------------------------------
+static ConsoleCommand *consoleCommands[] = {
+    getLoggerConsole(),        // Logger
+    getSystemConsole(),        // System
+    getDebugVarConsole(),      // Debug Variables
+    getStatusLEDConsole(),     // Status LED
+    getStatusDisplayConsole(), // Status Display
+    getWifiConsole(),          // WiFi
+    getNTPConsole(),           // NTP
+    getFilesConsole(),         // Files
 };
 
-extern "C" ConsoleCommand *getConsoleConsole() {
-    static ConsoleConsole instance; // instantiate as static object
-    return &instance;
+//=============================================================================
+//  Do the console command
+//=============================================================================
+static void listStandardCommands(void) {
+    LOG("Console commands [options|?]:\n");
+    for (auto cmd : consoleCommands) {
+        if (cmd != nullptr) {
+            LOG("\t%s\n", cmd->getKeyword());
+        } // else: command not implemented, so ignore
+    }
+}
+
+static bool doStandardCommand(uint8_t argc, char *argv[]) {
+    for (auto cmd : consoleCommands) {
+        if ((cmd != nullptr && strcmp(argv[0], cmd->getKeyword()) == 0)) {
+            cmd->doCommand(argc, argv);
+            return (true);
+        } // else: command not implemented, or command does not match, so ignore
+    }
+    return false; // No matching command found
+}
+
+static void doCommand(uint8_t argc, char *argv[]) {
+    if (strcmp(argv[0], "?") == 0) {
+        listStandardCommands();
+        listSingleCharCommands(); //@@@TODO: remove once all single commands have been ported to standard commands
+    } else if (doStandardCommand(argc, argv)) {
+    } else {
+        doSingleCharCommand(argv[0][0]); //@@@TODO: remove once all single commands have been ported to standard commands
+    }
+}
+
+//=============================================================================
+//  Parse arguments from received line
+//  and do the Console command
+//=============================================================================
+static void parseLine(char *tokenPtr) {
+    uint8_t argc = 0;
+    char *argv[MAX_TOKENS];
+    char *endPtr = nullptr;
+
+    while (argc < MAX_TOKENS) {
+        while ((*tokenPtr == ' ')) {
+            tokenPtr++; // skip leading spaces before token
+        }
+
+        if (*tokenPtr == 0x00) {
+            break; // all done
+        }
+
+        if ((endPtr = strchr(tokenPtr, ' '))) {
+            *endPtr = 0x00; // terminate token
+            endPtr++;
+        }
+        // else: last token, is automatically terminated by end of line
+
+        argv[argc] = tokenPtr; // store token
+        argc++;
+
+        if (endPtr) {
+            // Move to next token (if any)
+            tokenPtr = endPtr;
+        } else {
+            // No next token after this one, all done
+            break;
+        }
+    }
+
+    if (endPtr) {
+        while (*endPtr == ' ') {
+            // skip leading spaces in remaining line
+            endPtr++;
+        }
+        if (*endPtr != 0x00) {
+            LOG("\nWARNING: ignored extra input=`%s`\n", endPtr);
+        }
+    }
+
+    if (argc) {
+        doCommand(argc, argv);
+    }
+}
+
+//=============================================================================
+//  Call frequently
+//=============================================================================
+void loopConsoleHandler(unsigned long currentMillis) {
+    static char line[MAX_LINE_LEN + 1]; // reserve 1 for 0x00
+    static int linePos = 0;
+    char ch;
+
+    for (;;) {
+        if (!(ch = consoleDriver.readChar())) {
+            break; // out of for loop if no char received
+        }
+
+        //-----------------------------
+        //  Handle received char
+        //-----------------------------
+        switch (ch) {
+        case '\n': // LF, ignore
+            break;
+
+        case '\r':
+            //--------------------------------------------------
+            //  Enter key (CR)
+            //
+            //  Terminate line and process
+            //--------------------------------------------------
+            LOG("%c", ch); // echo to Terminal(s) (preventing need for local echo in Terminal)
+            line[linePos] = 0x00;
+            parseLine(line);
+
+            // After parsing, repair the token separators (needed for "Redo")
+            for (int i = 0; i < linePos; i++) {
+                if (line[i] == 0x00) {
+                    line[i] = ' ';
+                }
+            }
+            linePos = 0; // ready for next input
+            break;
+
+        case '\b': // Backspace key
+        case 127:  // Del or Backspace key
+            //--------------------------------------------------
+            //  Backspace
+            //
+            //  Erase previous char from external Terminal
+            //  and from line
+            //--------------------------------------------------
+            if (linePos > 0) {
+                LOG("\b \b"); // erase previous char from Terminal
+                linePos--;
+            } // else: already at start of line, ignore
+            break;
+
+        default:
+            //--------------------------------------------------
+            //  Normal char
+            //
+            //  Show on Terminal(s), and add to line
+            //--------------------------------------------------
+            if (linePos < (sizeof(line) - 1)) {
+                LOG("%c", ch);      // echo to Terminal(s) (preventing need for local echo in Terminal)
+                line[linePos] = ch; // add to line
+                linePos++;
+            } // else: line is full, ignore additional chars
+            break;
+        }
+    }
+    loopSingleCharCommands(currentMillis); //@@@TODO: remove once all single commands have been ported to standard commands
 }
