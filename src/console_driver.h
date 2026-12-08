@@ -24,4 +24,10 @@ class ConsoleDriver {
     void logDiagnostics(void);
 };
 
+// Max buffer sizes for console driver
+// NOTE: these are the usable content sizes, without 0x00 string termination
+const int CONDRV_TX_BUFFER_SIZE = 256; // smaller will cause transmission failures due to overflow at intense logging
+const int CONDRV_RX_BUFFER_SIZE = 256; // don't need it this big here, but 128 causes runtime error: uart_driver_install(1942): uart rx buffer length error
+
+// Function prototypes
 extern ConsoleDriver consoleDriver;

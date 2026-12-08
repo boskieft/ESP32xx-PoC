@@ -32,14 +32,19 @@ void Logger::formattedWrite(const char *format, va_list args) {
         return;
     }
 
-    char buffer[384];
-    int len = vsnprintf(buffer, sizeof(buffer), format, args);
-    if (len <= 0) { // format error or empty output
-        return;
+    // USB-JTAG will NOT write anything when buffer is bigger than CONDRV_TX_BUFFER_SIZE
+    // (UART backend does handle bigger buffers properly)
+    // +1 for 0x00 termination by formatter, so full CONDRV_TX_BUFFER_SIZE is available for actual content
+    char buffer[CONDRV_TX_BUFFER_SIZE + 1];
+
+    int len = vsnprintf(buffer, sizeof(buffer), format, args); // returned len = intended output length, excl 0x00
+    if (len <= 0) {
+        return; // format error or empty output
     }
 
-    if (len >= sizeof(buffer)) { // buffer too small, output truncated
-        len = sizeof(buffer) - 1;
+    if (len > CONDRV_TX_BUFFER_SIZE) {           // buffer too small for the formatted output
+        len = CONDRV_TX_BUFFER_SIZE;             // truncate to max buffer size, to avoid USB-JTAG will show nothing
+        buffer[CONDRV_TX_BUFFER_SIZE - 1] = '#'; // funny char at the end, to indicate truncation
     }
     consoleDriver.writeBuffer(buffer, len);
 }
@@ -55,8 +60,9 @@ inline static int consoleFormattedWrite(const char *format, va_list args) {
 //---------------------------------------------------------
 //  Printf to the console
 //
-//  Note that the normal printf() also works independently,
-//  however, that may cause truncation or out-of-order output
+//  Note that the normal printf() also works independently.
+//  However, that may cause truncation or out-of-order output
+//  because it uses a different output mechanism.
 //---------------------------------------------------------
 void Logger::logPrintf(const char *format, ...) {
     va_list args;
@@ -165,6 +171,25 @@ void Logger::start(esp_log_level_t defaultLevel) {
     showLevel("*");                 // show the default log level for all modules
 }
 
+//-----------------------------------------------------------------------------
+//  Log a test pattern and measure logging throughput
+//  Typically: UART=11.5 kbytes/sec, USB-JTAG=350-450 kbytes/sec
+//-----------------------------------------------------------------------------
+static void logPattern(void) {
+    int64_t startMicros = esp_timer_get_time();
+    for (int i = 0; i < 100; i += 5) {
+        // Max text length=256, here using length=250: 5 lines of 50 chars (incl \n) per iteration: "nnn |<   ...   >|\n"
+        LOG("%03d |<%41s>|\n%03d |<%41s>|\n%03d |<%41s>|\n%03d |<%41s>|\n%03d |<%41s>|\n", i, " ", i + 1, " ", i + 2, " ", i + 3, " ", i + 4, " ");
+    }
+    consoleDriver.flush();
+    int64_t durationMicros = esp_timer_get_time() - startMicros;
+    if (durationMicros == 0) {
+        durationMicros = 1; // prevent division by zero
+    }
+    int64_t charsPerSec = (/*lines=*/100 * /*chars=*/50 * 1000000LL) / durationMicros;
+    LOG("Pattern logging took %lld microseconds, chars/sec=%lld\n", durationMicros, charsPerSec);
+}
+
 //=============================================================================
 //  Console commands
 //=============================================================================
@@ -176,6 +201,7 @@ class LoggerConsole : public ConsoleCommand {
         LOG("---Usage---\n");
         LOG("%s \t\t\tShow current log level\n", getKeyword());
         LOG("%s <n|e|w|i|d|v>\tSet log level\n", getKeyword());
+        LOG("%s pattern\t\tLog a long test pattern\n", getKeyword());
     }
 
     virtual void doCommand(uint8_t argc, char *argv[]) const {
@@ -190,6 +216,9 @@ class LoggerConsole : public ConsoleCommand {
             if (argc == 2) {
                 if (strcmp(argv[1], "?") == 0) {
                     usage();
+                } else if (strcmp(argv[1], "pattern") == 0) {
+                    logPattern();
+                    consoleDriver.logDiagnostics();
                 } else {
                     // Set log level for all modules
                     // Cannot do for individual modules because of caching:

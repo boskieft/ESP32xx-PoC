@@ -24,11 +24,8 @@ static const char *TAG = "CONDRV";
 ConsoleDriver consoleDriver;
 
 //---------------------------------------------------------
-//  Console buffer sizes and timing
+//  Expected time to send the entire TX buffer
 //---------------------------------------------------------
-static const int CONDRV_TX_BUFFER_SIZE = 256; // smaller will cause transmission failures due to overflow at intense logging
-static const int CONDRV_RX_BUFFER_SIZE = 256; // don't need it this big here, but 128 causes runtime error: uart_driver_install(1942): uart rx buffer length error
-
 // UART speed
 static const int CONDRV_UART_TX_BPS = 115200; // 115.2 kbps
 
@@ -153,7 +150,9 @@ char ConsoleDriver::readChar(void) {
 //
 //  Will retry a few times before giving up
 //=============================================================================
-void ConsoleDriver::writeBuffer(const char *buffer, size_t length) {
+void ConsoleDriver::writeBuffer(const char *buffer,
+                                size_t length) { // ensure length <= CONDRV_TX_BUFFER_SIZE, otherwise USB-JTAG backend will NOT write anything
+
     if (!isInstalled || (buffer == nullptr) || (length == 0)) {
         return;
     }
