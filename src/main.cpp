@@ -31,27 +31,26 @@ void setup() {
     mySystem.showResetReason();
     mySystem.showMemoryInfo();
 
-    hal.begin(/*isRoundDisplay=*/false); // initialize the GPIO pins, based on the used ESP32xx model
-    hal.setStatusLed(true);              // LED=On: setup() is running
+    hal.init(/*isRoundDisplay=*/false); // initialize the GPIO pins, based on the used ESP32xx model
+    hal.setStatusLed(true);             // LED=On: setup() is running
 
     startOledLog(); // initialize the OLED display, if present
 
     hal.setNeoPixelEnable(true); // enable the data outputs for Neopixel ring and dotmatrix display
 
-    // Instantiate the dotmatrix display only AFTER starting the HAL (to have the gpio pin numbers set)
-    // Keep it in (heap) memory and set a global pointer to it
-#if (ENABLE_DOTMATRIX)
     dmx.start();
-#endif
 
     startWifi();
     startHttpServer();
+
     startNeopixelRing(); // initialize the Neopixel ring, if present
     enableLoopWDT();     // enable the Watchdog for this task
 
     hal.setStatusLed(false); // LED=Off: setup() is complete
 
     ESP_LOGI(TAG, "Setup complete");
+    logger.setLevel("*", ESP_LOG_INFO);
+
     LOG("Starting console (`?` for menu)\n\n");
 }
 

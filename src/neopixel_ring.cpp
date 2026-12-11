@@ -52,15 +52,13 @@ bool startNeopixelRing(void) {
     logger.setLevel("I2S_", ESP_LOG_DEBUG);
     logger.setLevel("RING", ESP_LOG_DEBUG);
 
-    gpio_num_t dataPin = hal.get_neopixel_data_pin();
-
-    if (dataPin == GPIO_NUM_NC) {
+    if (neopixel_data_gpio == GPIO_NUM_NC) {
         ESP_LOGE(TAG, "Neopixel data pin is not configured");
         return (false);
     }
 
-    ESP_LOGI(TAG, "Initializing Neopixel ring on pin=%d with %d pixels", dataPin, PIXEL_COUNT);
-    if (!npx.begin(PIXEL_COUNT, dataPin)) {
+    ESP_LOGI(TAG, "Initializing Neopixel ring on pin=%d with %d pixels", neopixel_data_gpio, PIXEL_COUNT);
+    if (!npx.begin(PIXEL_COUNT, neopixel_data_gpio)) {
         ESP_LOGE(TAG, "Failed to initialize Neopixel ring");
         return (false);
     }
@@ -145,14 +143,6 @@ static void animateChaser(unsigned long currentMillis) {
 //=======================================================================================
 //  Loop
 //=======================================================================================
-static uint16_t readPoti(void) {
-    static uint32_t avg = 0; // 32 bit integer is easily large enough to max 3300 (12 bits) + 4x shift (avg << 4)
-
-    avg = ((avg << 4) - avg + hal.readAnalog()) >> 4; // 0...3300 (mV)
-
-    return (avg);
-}
-
 static bool doChaser = false;
 static bool doRainbow = false;
 static int nrPendingRotates = 0;
@@ -164,12 +154,12 @@ void loopNeopixelRing(unsigned long currentMillis) {
     static unsigned long readPotiTimeoutMillis = 0;
 
     if ((long)(currentMillis - readPotiTimeoutMillis) >= 0) {
-        static uint16_t potiValue = 0;
-        uint16_t newPotiValue = readPoti();
-        if (newPotiValue != potiValue) {
-            npx.brightness = ((unsigned)potiValue * 255) / 3300; // scale 0...3300 to 0...64
-            ESP_LOGD(TAG, "Poti=%u, brightness=%u", potiValue, npx.brightness);
+        static int potiValue = 0;
+        int newPotiValue = hal.readAnalog();
+        if ((newPotiValue >= 0) && (newPotiValue != potiValue)) {
             potiValue = newPotiValue;
+            npx.brightness = ((unsigned)potiValue * 64) / 3300; // scale 0...3300 to 0...64
+            ESP_LOGD(TAG, "Poti=%u, brightness=%u", potiValue, npx.brightness);
         }
         readPotiTimeoutMillis = currentMillis + 10;
     }
