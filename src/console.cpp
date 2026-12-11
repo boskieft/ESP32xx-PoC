@@ -38,6 +38,7 @@ extern "C" ConsoleCommand *getSystemConsole() __attribute__((weak, alias("getStu
 extern "C" ConsoleCommand *getDebugVarConsole() __attribute__((weak, alias("getStubConsole")));
 extern "C" ConsoleCommand *getStatusLEDConsole() __attribute__((weak, alias("getStubConsole")));
 extern "C" ConsoleCommand *getStatusDisplayConsole() __attribute__((weak, alias("getStubConsole")));
+extern "C" ConsoleCommand *getNeopixelConsole() __attribute__((weak, alias("getStubConsole")));
 extern "C" ConsoleCommand *getWifiConsole() __attribute__((weak, alias("getStubConsole")));
 extern "C" ConsoleCommand *getNTPConsole() __attribute__((weak, alias("getStubConsole")));
 extern "C" ConsoleCommand *getFilesConsole() __attribute__((weak, alias("getStubConsole")));
@@ -53,6 +54,7 @@ static ConsoleCommand *consoleCommands[] = {
     getDebugVarConsole(),      // Debug Variables
     getStatusLEDConsole(),     // Status LED
     getStatusDisplayConsole(), // Status Display
+    getNeopixelConsole(),      // Neopixel
     getWifiConsole(),          // WiFi
     getNTPConsole(),           // NTP
     getFilesConsole(),         // Files

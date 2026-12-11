@@ -79,8 +79,9 @@ void loop() {
 
     loopCounter++;
 
-    //--------------------------------------------------
-    // Handle console input
-    //--------------------------------------------------
+    // Console input
     loopConsoleHandler(currentMillis);
+
+    // Animations
+    loopNeopixelRing(currentMillis);
 }
