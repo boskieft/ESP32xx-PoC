@@ -65,6 +65,8 @@ void loop() {
     // Every new microprocessor second
     //--------------------------------------------------
     time_t timeNow;
+    bool newMinute = false;
+
     time(&timeNow);
     if (timeNow != previousTime) {
         hal.toggleStatusLed(); // LED=Blinking: loop() is running
@@ -74,6 +76,10 @@ void loop() {
         }
         previousTime = timeNow;
         loopCounter = 0;
+
+        if (timeNow % 10 == 0) { // every 10 seconds, for easy testing
+            newMinute = true;
+        }
     }
 
     loopCounter++;
@@ -83,4 +89,5 @@ void loop() {
 
     // Animations
     loopNeopixelRing(currentMillis);
+    loopDotmatrix(currentMillis, timeNow, newMinute);
 }

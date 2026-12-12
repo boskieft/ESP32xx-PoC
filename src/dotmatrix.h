@@ -14,12 +14,12 @@
 #define DOTMATRIX_H     // indicate compiler that the Dotmatrix display is available
 
 //---------------------------------------
-// Dotmatrix display
+//  Dotmatrix class
 //---------------------------------------
 class DotMatrix : public MD_Parola {
   private:
-    MD_MAX72XX *myGraphics;    // For animations on the dotmatrix
-    bool graphicsMode = false; // To switch between text and graphics mode
+    MD_MAX72XX *myGraphics; // For animations on the dotmatrix
+    bool timeMode = true;   // To switch between text and graphics mode
 
     // More elegant font, decimals are 4 pixel wide
     static constexpr auto myFontChars = std::to_array<uint8_t> //
@@ -35,14 +35,14 @@ class DotMatrix : public MD_Parola {
           '7', 4, 1, 121, 5, 3,
           '8', 4, 54, 73, 73, 54,
           '9', 4, 70, 73, 41, 30,
-          '@', 7, 101, 101, 9, 18, 100, 8, 112,
+          '@', 7, 101, 101, 9, 18, 100, 8, 112, // use @ to show WiFi symbol
           0x00});
 
   public:
     // 4 dotmatrix units of 8x8 pixels each
-    static const uint8_t NR_DOTMATRIX_UNITS = 4;  // number of dotmatrix units (square 8x8 pixel modules) in the display
-    static const uint8_t NR_ROWS_PER_UNIT = 8;    // vertical
-    static const uint8_t NR_COLUMNS_PER_UNIT = 8; // horizontal
+    static constexpr uint8_t NR_DOTMATRIX_UNITS = 4;  // number of dotmatrix units (square 8x8 pixel modules) in the display
+    static constexpr uint8_t NR_ROWS_PER_UNIT = 8;    // vertical
+    static constexpr uint8_t NR_COLUMNS_PER_UNIT = 8; // horizontal
 
     DotMatrix(uint8_t CS_gpio) // constructor (will use the default MOSI and SCK pins for this ESP32xx device)
         : MD_Parola(MD_MAX72XX::FC16_HW, CS_gpio, NR_DOTMATRIX_UNITS) {}
@@ -53,8 +53,10 @@ class DotMatrix : public MD_Parola {
     bool start(void);                          // in cpp, call once during setup
     void loop(time_t timeNow, bool newMinute); // in cpp,call frequently
     void showMessage(const char *msg);         // show steady message
+    void logInfo(void);                        // log info on the dotmatrix display
 
     inline void setIntensity(uint8_t intensity) { // [0,15], just a 1:1 wrapper to advertise this function
+
         MD_Parola::setIntensity(intensity);
     }
 
@@ -65,12 +67,12 @@ class DotMatrix : public MD_Parola {
     //--------------------------------------------------
     //  Pass thru some standard graphics functions
     //--------------------------------------------------
-    inline void setGraphicsMode(bool doGraphics) {
-        graphicsMode = doGraphics;
+    inline void setTimeMode(bool doTime) {
+        timeMode = doTime;
     }
 
-    inline bool getGraphicsMode(void) {
-        return (graphicsMode);
+    inline bool getTimeMode(void) {
+        return (timeMode);
     }
 
     inline void clearGraphics(void) {
@@ -83,3 +85,8 @@ class DotMatrix : public MD_Parola {
 };
 
 extern DotMatrix dmx;
+
+//---------------------------------------
+//  Function prototypes
+//---------------------------------------
+void loopDotmatrix(unsigned long currentMillis, time_t clockTime, bool newMinute);
