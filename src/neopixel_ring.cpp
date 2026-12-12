@@ -227,7 +227,7 @@ class NeopixelConsole : public ConsoleCommand {
         LOG("---Usage---\n");
         LOG("%s\t\t\tShow info\n", getKeyword());
         LOG("%s clear\t\t\tClear all neopixels (set to black)\n", getKeyword());
-        LOG("%s color [red|green|blue]\tPreset color to use\n", getKeyword());
+        LOG("%s color <red|green|blue>\tPreset color to use\n", getKeyword());
         LOG("%s <nr> <on|off>\t\tSwitch neopixel <nr> On (to preset color) or Off (to black)\n", getKeyword());
         LOG("%s rotate [-]<step>\tRotate the neopixels by <step> positions, negative is counter-clockwise (or left)\n", getKeyword());
         LOG("%s chaser <on|off>\tSwitch On|Off the chaser animation (with preset color)\n", getKeyword());
