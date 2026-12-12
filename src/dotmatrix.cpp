@@ -15,7 +15,7 @@
 //---------------------------------------
 //  Globals
 //---------------------------------------
-DotMatrix dmx = DotMatrix(spi_MOSI_gpio, spi_SCK_gpio, spi_CS_gpio);
+DotMatrix dmx = DotMatrix(hal.spi_MOSI_gpio, hal.spi_SCK_gpio, hal.spi_CS_gpio);
 
 //---------------------------------------
 //  Call once during setup

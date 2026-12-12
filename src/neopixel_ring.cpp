@@ -1,8 +1,8 @@
 /*
 ***********************************************************************************************************************
-    NeoPixel Ring
+    Neopixel Ring
 
-    Animate rotating pixel on NeoPixel ring
+    Animate rotating pixel on Neopixel ring
 
     Copyright (c) 2026 Erik Boskieft. All rights reserved.
     Released under the MIT License, see the LICENSE file for details.
@@ -52,13 +52,13 @@ bool startNeopixelRing(void) {
     logger.setLevel("I2S_", ESP_LOG_DEBUG);
     logger.setLevel("RING", ESP_LOG_DEBUG);
 
-    if (neopixel_data_gpio == GPIO_NUM_NC) {
+    if (hal.neopixel_data_gpio == GPIO_NUM_NC) {
         ESP_LOGE(TAG, "Neopixel data pin is not configured");
         return (false);
     }
 
-    ESP_LOGI(TAG, "Initializing Neopixel ring on pin=%d with %d pixels", neopixel_data_gpio, PIXEL_COUNT);
-    if (!npx.begin(PIXEL_COUNT, neopixel_data_gpio)) {
+    ESP_LOGI(TAG, "Initializing Neopixel ring on pin=%d with %d pixels", hal.neopixel_data_gpio, PIXEL_COUNT);
+    if (!npx.begin(PIXEL_COUNT, hal.neopixel_data_gpio)) {
         ESP_LOGE(TAG, "Failed to initialize Neopixel ring");
         return (false);
     }

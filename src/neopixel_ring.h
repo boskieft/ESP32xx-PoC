@@ -1,9 +1,9 @@
 #pragma once
 /*
 ***********************************************************************************************************************
-    NeoPixel Ring
+    Neopixel Ring
 
-    Animate rotating pixel on NeoPixel ring
+    Animate rotating pixel on Neopixel ring
 
     Copyright (c) 2026 Erik Boskieft. All rights reserved.
     Released under the MIT License, see the LICENSE file for details.

@@ -36,7 +36,7 @@ void setup() {
 
     startOledLog(); // initialize the OLED display, if present
 
-    hal.setNeoPixelEnable(true); // enable the data outputs for Neopixel ring and dotmatrix display
+    hal.setNeopixelEnable(true); // enable the data outputs for Neopixel ring and dotmatrix display
 
     dmx.start();
 

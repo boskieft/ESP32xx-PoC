@@ -23,13 +23,13 @@ Hal hal; // instance of the HAL
 void Hal::init(bool isRoundDisplay) {
     // Input button: active Low, so needs pullup
     if (button_gpio != GPIO_NUM_NC) {
-        ESP_LOGI(TAG, "Button pin=%d (active %s)", button_gpio, button_is_active_high ? "High" : "Low");
+        ESP_LOGI(TAG, "Button pin=%d (active %s)", button_gpio, button_isActiveHigh ? "High" : "Low");
         initDigitalInput(button_gpio, /* pullUp=*/true);
     }
 
     // Status LED
     if (statusLed_gpio != GPIO_NUM_NC) {
-        ESP_LOGI(TAG, "Status LED pin=%d (active %s)", statusLed_gpio, statusLed_is_active_high ? "High" : "Low");
+        ESP_LOGI(TAG, "Status LED pin=%d (active %s)", statusLed_gpio, statusLed_isActiveHigh ? "High" : "Low");
         initDigitalOutput(statusLed_gpio);
         setStatusLed(false);
     }
@@ -49,9 +49,11 @@ void Hal::init(bool isRoundDisplay) {
     } else {
         // Neopixel
         if (neopixel_enable_gpio != GPIO_NUM_NC) {
-            ESP_LOGI(TAG, "NeoPixel data pin=%d, enable pin=%d (active %s)", neopixel_data_gpio, neopixel_enable_gpio, neopixel_enable_is_active_high ? "High" : "Low");
+            ESP_LOGI(TAG, "Neopixel data pin=%d, enable pin=%d (active %s)", neopixel_data_gpio, neopixel_enable_gpio, neopixel_enable_isActiveHigh ? "High" : "Low");
             initDigitalOutput(neopixel_enable_gpio);
-            setNeoPixelEnable(false); // default to disabled
+            setNeopixelEnable(false); // default to disabled
+        } else {
+            ESP_LOGI(TAG, "Neopixel data pin=%d, no enable pin defined", neopixel_data_gpio);
         }
     }
 }
@@ -65,7 +67,7 @@ void Hal::init(bool isRoundDisplay) {
 //--------------------------------------------------
 bool Hal::isButtonPressed(void) {
     if (button_gpio != GPIO_NUM_NC) {
-        return (readDigitalInput(button_gpio) == (button_is_active_high ? true : false)); // active LOW
+        return (readDigitalInput(button_gpio) == (button_isActiveHigh ? true : false)); // active LOW
     } else {
         return (false); // not configured, always false
     }
@@ -76,7 +78,7 @@ bool Hal::isButtonPressed(void) {
 //--------------------------------------------------
 void Hal::setStatusLed(bool isActive) {
     if (statusLed_gpio != GPIO_NUM_NC) {
-        writeDigitalOutput(statusLed_gpio, isActive ? statusLed_is_active_high : !statusLed_is_active_high);
+        writeDigitalOutput(statusLed_gpio, isActive ? statusLed_isActiveHigh : !statusLed_isActiveHigh);
     }
 }
 
@@ -94,11 +96,12 @@ int Hal::readAnalog(void) {
 }
 
 //--------------------------------------------------
-//  NeoPixel control functions
+//  Neopixel control functions
 //--------------------------------------------------
-void Hal::setNeoPixelEnable(bool isActive) {
+void Hal::setNeopixelEnable(bool isActive) {
     if (neopixel_enable_gpio != GPIO_NUM_NC) {
-        writeDigitalOutput(neopixel_enable_gpio, isActive ? neopixel_enable_is_active_high : !neopixel_enable_is_active_high);
+        ESP_LOGI(TAG, "Neopixel enable=%s", (isActive ? "Active" : "Inactive"));
+        writeDigitalOutput(neopixel_enable_gpio, isActive ? neopixel_enable_isActiveHigh : !neopixel_enable_isActiveHigh);
     }
 }
 
