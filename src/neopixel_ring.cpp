@@ -228,10 +228,10 @@ class NeopixelConsole : public ConsoleCommand {
         LOG("%s\t\t\tShow info\n", getKeyword());
         LOG("%s clear\t\t\tClear all neopixels (set to black)\n", getKeyword());
         LOG("%s color [red|green|blue]\tPreset color to use\n", getKeyword());
-        LOG("%s <nr> [on|off]\t\tSwitch neopixel <nr> On (to preset color) or Off (to black)\n", getKeyword());
-        LOG("%s rotate [-]<step>\trotate the neopixels by <step> positions, negative is counter-clockwise (or left)\n", getKeyword());
-        LOG("%s chaser [on|off]\tSwitch On|Off the chaser animation (with preset color)\n", getKeyword());
-        LOG("%s rainbow [on|off]\tSwitch On|Off the rainbow animation\n", getKeyword());
+        LOG("%s <nr> <on|off>\t\tSwitch neopixel <nr> On (to preset color) or Off (to black)\n", getKeyword());
+        LOG("%s rotate [-]<step>\tRotate the neopixels by <step> positions, negative is counter-clockwise (or left)\n", getKeyword());
+        LOG("%s chaser <on|off>\tSwitch On|Off the chaser animation (with preset color)\n", getKeyword());
+        LOG("%s rainbow <on|off>\tSwitch On|Off the rainbow animation\n", getKeyword());
     }
 
     virtual void doCommand(uint8_t argc, char *argv[]) const {
@@ -276,7 +276,7 @@ class NeopixelConsole : public ConsoleCommand {
         }
 
         if ((argc == 3) && (sscanf(argv[1], "%u", &tmpUnsigned) == 1)) {
-            // <index> [on|off]
+            // <index> <on|off>
             strlwr(argv[2]);
             if ((strcmp(argv[2], "on") == 0) || (argv[2][0] == '1')) {
                 npx.setPixel(tmpUnsigned, neopixelColored);
@@ -295,7 +295,7 @@ class NeopixelConsole : public ConsoleCommand {
         }
 
         if ((argc == 3) && (strcmp(argv[1], "chaser") == 0)) {
-            // chaser [on|off]
+            // chaser <on|off>
             strlwr(argv[2]);
             if ((strcmp(argv[2], "on") == 0) || (argv[2][0] == '1')) {
                 doChaser = true;
@@ -307,7 +307,7 @@ class NeopixelConsole : public ConsoleCommand {
         }
 
         if ((argc == 3) && (strcmp(argv[1], "rainbow") == 0)) {
-            // rainbow [on|off]
+            // rainbow <on|off>
             strlwr(argv[2]);
             if ((strcmp(argv[2], "on") == 0) || (argv[2][0] == '1')) {
                 doRainbow = true;
