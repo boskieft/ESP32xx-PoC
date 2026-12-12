@@ -8,38 +8,14 @@
     Released under the MIT License, see the LICENSE file for details.
 ***********************************************************************************************************************
 */
+#include "hal.h"
 #include "dotmatrix.h"
 #define TAG "DOTM"
-
-#if (CONFIG_IDF_TARGET_ESP32)
-#define DOTMATRIX_MOSI_PIN GPIO_NUM_23
-#define DOTMATRIX_SCK_PIN GPIO_NUM_18
-#define DOTMATRIX_CS_PIN GPIO_NUM_5
-#elif (CONFIG_IDF_TARGET_ESP32S2)
-#define DOTMATRIX_MOSI_PIN GPIO_NUM_11
-#define DOTMATRIX_SCK_PIN GPIO_NUM_7
-#define DOTMATRIX_CS_PIN GPIO_NUM_12
-#elif (CONFIG_IDF_TARGET_ESP32S3)
-#define DOTMATRIX_MOSI_PIN GPIO_NUM_8
-#define DOTMATRIX_SCK_PIN GPIO_NUM_18
-#define DOTMATRIX_CS_PIN GPIO_NUM_5
-#elif (CONFIG_IDF_TARGET_ESP32C3)
-#define DOTMATRIX_MOSI_PIN GPIO_NUM_3
-#define DOTMATRIX_SCK_PIN GPIO_NUM_1
-#define DOTMATRIX_CS_PIN GPIO_NUM_4
-#elif (CONFIG_IDF_TARGET_ESP32C6)
-#define DOTMATRIX_MOSI_PIN GPIO_NUM_18
-#define DOTMATRIX_SCK_PIN GPIO_NUM_19
-#define DOTMATRIX_CS_PIN GPIO_NUM_20
-#else
-#error "The used ESP-IDF Target Device is unknown here"
-#endif
 
 //---------------------------------------
 //  Globals
 //---------------------------------------
-// DotMatrix dmx = DotMatrix(DOTMATRIX_CS_PIN); // pin is defined in HAL
-DotMatrix dmx = DotMatrix(DOTMATRIX_MOSI_PIN, DOTMATRIX_SCK_PIN, DOTMATRIX_CS_PIN); // pin is defined in HAL
+DotMatrix dmx = DotMatrix(spi_MOSI_gpio, spi_SCK_gpio, spi_CS_gpio);
 
 //---------------------------------------
 //  Call once during setup
