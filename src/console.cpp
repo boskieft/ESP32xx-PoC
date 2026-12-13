@@ -37,7 +37,7 @@ extern "C" ConsoleCommand *getLoggerConsole() __attribute__((weak, alias("getStu
 extern "C" ConsoleCommand *getSystemConsole() __attribute__((weak, alias("getStubConsole")));
 extern "C" ConsoleCommand *getDebugVarConsole() __attribute__((weak, alias("getStubConsole")));
 extern "C" ConsoleCommand *getStatusLEDConsole() __attribute__((weak, alias("getStubConsole")));
-extern "C" ConsoleCommand *getStatusDisplayConsole() __attribute__((weak, alias("getStubConsole")));
+extern "C" ConsoleCommand *getOledConsole() __attribute__((weak, alias("getStubConsole")));
 extern "C" ConsoleCommand *getNeopixelConsole() __attribute__((weak, alias("getStubConsole")));
 extern "C" ConsoleCommand *getDotmatrixConsole() __attribute__((weak, alias("getStubConsole")));
 extern "C" ConsoleCommand *getWifiConsole() __attribute__((weak, alias("getStubConsole")));
@@ -50,16 +50,16 @@ extern "C" ConsoleCommand *getFilesConsole() __attribute__((weak, alias("getStub
 //  Will be listed and processed in this order
 //--------------------------------------------------
 static ConsoleCommand *consoleCommands[] = {
-    getLoggerConsole(),        // Logger
-    getSystemConsole(),        // System
-    getDebugVarConsole(),      // Debug Variables
-    getStatusLEDConsole(),     // Status LED
-    getStatusDisplayConsole(), // Status Display
-    getNeopixelConsole(),      // Neopixel
-    getDotmatrixConsole(),     // Dotmatrix
-    getWifiConsole(),          // WiFi
-    getNTPConsole(),           // NTP
-    getFilesConsole(),         // Files
+    getLoggerConsole(),    // Logger
+    getSystemConsole(),    // System
+    getDebugVarConsole(),  // Debug Variables - todo
+    getStatusLEDConsole(), // Status LED - todo
+    getOledConsole(),      // OLED display
+    getNeopixelConsole(),  // Neopixel
+    getDotmatrixConsole(), // Dotmatrix
+    getWifiConsole(),      // WiFi - todo
+    getNTPConsole(),       // NTP - todo
+    getFilesConsole(),     // Files - todo
 };
 
 //=============================================================================
@@ -212,5 +212,4 @@ void loopConsoleHandler(unsigned long currentMillis) {
             break;
         }
     }
-    loopSingleCharCommands(currentMillis); //@@@TODO: remove once all single commands have been ported to standard commands
 }

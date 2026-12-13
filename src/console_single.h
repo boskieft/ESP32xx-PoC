@@ -11,4 +11,3 @@
 */
 void listSingleCharCommands(void);
 void doSingleCharCommand(char cmd);
-void loopSingleCharCommands(unsigned long currentMillis);

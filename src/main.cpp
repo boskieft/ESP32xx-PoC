@@ -19,8 +19,6 @@
 #include "mynetwork.h"
 #include "httpserver.h"
 
-#define ENABLE_DOTMATRIX 1 //@@@TODO: remove, only to test Neopixel ring #2
-
 static const char *TAG = "MAIN";
 
 void setup() {
@@ -34,7 +32,7 @@ void setup() {
     hal.init(/*isRoundDisplay=*/false); // initialize the GPIO pins, based on the used ESP32xx model
     hal.setStatusLed(true);             // LED=On: setup() is running
 
-    startOledLog(); // initialize the OLED display, if present
+    startOled(); // initialize the OLED display, if present
 
     hal.setNeopixelEnable(true); // enable the data outputs for Neopixel ring and dotmatrix display
 

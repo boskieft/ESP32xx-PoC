@@ -14,10 +14,7 @@
 #include "console_single.h"
 #include "logger.h"
 
-#include "oled.h"
-#include "dotmatrix.h"
 #include "mynetwork.h"
-#include "neopixel_ring.h"
 
 #define TAG "CONSIN"
 
@@ -30,10 +27,6 @@ void listSingleCharCommands(void) {
     LOG("\tD = disconnect WiFi (and reconnect) - using disconnect()\n");
     LOG("\tf = forget network settings (and disconnect)\n");
     LOG("\tn = network info\n");
-    LOG("\to = show millis() on OLED\n");
-    LOG("\tO = clear OLED\n");
-    LOG("\tx = show `Hello!` on dotMatrix\n");
-    LOG("\tX = clear dotMatrix\n");
 }
 
 void doSingleCharCommand(char cmd) {
@@ -66,28 +59,8 @@ void doSingleCharCommand(char cmd) {
     case 'n':
         showNetworkInfo();
         break;
-    case 'o':
-        oledLog.print(millis());
-        oledLog.writeChar('\n');
-        break;
-    case 'O':
-        oledLog.writeChar('\f');
-        // Note: used text lib u8x8 does not support setPowerSave()
-        break;
-    case 'x':
-        dmx.showMessage("Hello!");
-        break;
-    case 'X':
-        dmx.showMessage("");
-        break;
     default:
         LOG("Unknown command=`%c`\n", cmd);
         break;
-    }
-}
-
-void loopSingleCharCommands(unsigned long currentMillis) {
-    if (isNeopixelAnimationActive) {
-        loopNeopixelRing(currentMillis);
     }
 }
