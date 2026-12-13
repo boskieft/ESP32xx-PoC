@@ -149,7 +149,7 @@ void MySystem::showSystemInfo(void) {
     //@@@TODO: remove once fully native ESP-IDF
     LOG("Arduino version=`%s`\n", ESP_ARDUINO_VERSION_STR);
 #else
-    LOG("Arduino version=?");
+    LOG("Arduino version=?\n");
 #endif
     LOG("App build timestamp=`%s`\n", __DATE__ ", " __TIME__);
 
