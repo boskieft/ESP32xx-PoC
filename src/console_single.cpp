@@ -18,8 +18,6 @@
 
 #define TAG "CONSIN"
 
-static bool isNeopixelAnimationActive = false; // default: Neopixel ring is NOT active
-
 void listSingleCharCommands(void) {
     LOG("Single char console commands:\n");
     LOG("\ta = analog read (mV)\n");
