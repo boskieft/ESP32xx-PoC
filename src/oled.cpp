@@ -48,6 +48,7 @@ void oledShowLine(const char *line) {
 #if (1)
     // auto terminate with newline, therefore last line is always blank due to auto scrolling
     //@@@TODO: bug in driver? when writing lines 1,2,...8 only line 1...7 are displayed. Only after writing line 9 you see both lines 8 and 9 are displayed
+    // https://github.com/olikraus/u8g2/issues/2829#issue-7010670745
     oledLog.println(line);
 #else
     //@@@TODO: this does not work, last line is not shown until scrolling to next (refressh is NOT a redraw)
