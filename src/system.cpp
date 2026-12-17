@@ -51,7 +51,7 @@ void MySystem::restartRequest(
     const esp_timer_create_args_t args = {
         .callback = _restartNow_cb,
         .arg = this, // MySystem context for callback
-        .name = "restartNowTimer"};
+        .name = "systemRestartTimer"};
 
     esp_timer_create(&args, &_restartTimer);
     esp_timer_start_once(_restartTimer, delayMillis * 1000);
