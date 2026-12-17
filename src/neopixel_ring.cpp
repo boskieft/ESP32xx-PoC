@@ -159,7 +159,7 @@ void loopNeopixelRing(unsigned long currentMillis) {
         if ((newPotiValue >= 0) && (newPotiValue != potiValue)) {
             potiValue = newPotiValue;
             npx.brightness = ((unsigned)potiValue * 64) / 3300; // scale 0...3300 to 0...64
-            ESP_LOGD(TAG, "Poti=%u, brightness=%u", potiValue, npx.brightness);
+            ESP_LOGV(TAG, "Poti=%u, brightness=%u", potiValue, npx.brightness);
         }
         readPotiTimeoutMillis = currentMillis + 10;
     }
