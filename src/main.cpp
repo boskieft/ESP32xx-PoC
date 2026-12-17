@@ -30,21 +30,19 @@ void setup() {
     mySystem.showMemoryInfo();
 
     hal.init(/*isRoundDisplay=*/false); // initialize the GPIO pins, based on the used ESP32xx model
-    hal.setStatusLed(true);             // LED=On: setup() is running
 
-    startOled(); // initialize the OLED display, if present
-
+    hal.setStatusLed(true);      // LED=On: setup() is running
+    oled.start();                // init OLED display
     hal.setNeopixelEnable(true); // enable the data outputs for Neopixel ring and dotmatrix display
-
-    dmx.start();
+    dmx.start();                 // init dotmatrix
 
     startWifi();
     startHttpServer();
 
-    startNeopixelRing(); // initialize the Neopixel ring, if present
+    startNeopixelRing(); // init Neopixel ring
     enableLoopWDT();     // enable the Watchdog for this task
 
-    hal.setStatusLed(false); // LED=Off: setup() is complete
+    hal.setStatusLed(false); // LED=Off: setup() is done
 
     ESP_LOGI(TAG, "Setup complete");
     logger.setLevel("*", ESP_LOG_INFO);
