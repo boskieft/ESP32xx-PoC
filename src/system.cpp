@@ -23,7 +23,7 @@
 
 MySystem mySystem;
 
-void MySystem::_restartNow(void *arg) {
+void MySystem::_restartNow_cb(void *arg) {
 #if (0 == 1)
     //@@@TODO: implement later
     MySystem *obj = (MySystem *)arg;
@@ -49,9 +49,9 @@ void MySystem::restartRequest(
 
     // Start timer to perform the delayed restart
     const esp_timer_create_args_t args = {
-        .callback = _restartNow,
+        .callback = _restartNow_cb,
         .arg = this, // MySystem context for callback
-        .name = "_restartNowTimer"};
+        .name = "restartNowTimer"};
 
     esp_timer_create(&args, &_restartTimer);
     esp_timer_start_once(_restartTimer, delayMillis * 1000);

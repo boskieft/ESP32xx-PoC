@@ -17,7 +17,7 @@ class MySystem {
     bool _forgetWifiRequest = false; // flag: forget WiFi (SSID, password) when doing system restart
     esp_timer_handle_t _restartTimer;
 
-    static void _restartNow(void *arg); // method must be static, to be called by timer
+    static void _restartNow_cb(void *arg); // method must be static, to be called by timer
 
   public:
     unsigned int loopsPerSecond = 0;        // actual speed of the main loop()
